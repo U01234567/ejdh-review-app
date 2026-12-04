@@ -283,6 +283,12 @@ class PlainWordsTests(SimpleTestCase):
         entries = [parse_entry("Evans, S. M., & Chen, C. L. (2016a). One. Journal, 1, 1."),
                    parse_entry("Evans, S. M., & Lund, G. A. (2016b). Two. Journal, 2, 2.")]
         self.assertEqual(matching_entry(("evans", "2016b", ""), entries)["year"], "2016b")
+        office = [parse_entry("Survey Research Office. (2022). A web page. https://www.example.org")]
+        for key, matches in (("survey research office", True), ("survey", True), ("surney research office", False),
+                             ("research office", False), ("office", False)):
+            self.assertEqual(bool(matching_entry((key, "2022", ""), office)), matches, key)
+        self.assertTrue(matching_entry(("berg", "2020", ""), [parse_entry("van der Berg, A. (2020). One. Journal, 1, 1.")]))
+        self.assertTrue(matching_entry(("van der berg", "2020", ""), [parse_entry("Berg, A. van der (2020). One. Journal, 1, 1.")]))
 
     def test_a_reference_with_a_full_date_and_a_shortened_author_list(self):
         from review.checks.references import cut, parse_entry

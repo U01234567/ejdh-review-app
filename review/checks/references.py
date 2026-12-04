@@ -68,11 +68,21 @@ def matching_entry(citation: tuple, entries: list[dict]) -> dict | None:
     for entry in entries:
         if entry["year"] != year and (entry["year_plain"] != year[:4] or (year[4:] and entry["year"][4:])):
             continue  # 2016a never matches 2016b; 2016 matches 2016a when the citation leaves the letter out
-        first = entry["first"]
-        if key == first or first.endswith(" " + key) or key.endswith(" " + first.split()[-1]) or \
-                first.split()[0] == key.split()[0] or (entry["group"] and (key in first or first.startswith(key))):
+        if same_name(key.split(), entry["first"].split()):
             return entry
     return None
+
+
+def same_name(cited: list[str], listed: list[str]) -> bool:
+    """Whether a cited name (in words) is the first author in the list: the same, the same apart from particles ('Berg' for
+    'van der Berg', 'van der Berg' for 'Berg, A. van der'), or its first words (a double surname or a group author).
+    One shared word is never enough: 'Surney Research Office' is not 'Survey Research Office'."""
+    def particles(words):
+        return all(word in PARTICLES for word in words)
+    return bool(cited and listed) and (
+        cited == listed[-len(cited):] and particles(listed[:-len(cited)])
+        or listed == cited[-len(listed):] and particles(cited[:-len(listed)])
+        or cited == listed[:len(cited)] or listed == cited[:len(listed)])
 
 
 def plain(name: str) -> str:
