@@ -409,7 +409,7 @@ removed for review has to be back. Criteria marked "none" stay listed so the pic
 
 *Automated, then checked by a person · required.* Source: Format your references according to the APA (7th edition) standard.
 
-**The app:** Flags entries missing authors, year, title or source; two entries run together; entries out of alphabetical order; a missing '&' before the last author; and titles in Title Case. Shows the reference list as it looks in the Word file.
+**The app:** Flags entries missing authors, year, title or source; two entries run together; entries out of alphabetical order, or works by the same authors not ordered by year; a missing '&' before the last author; an author list shortened with '…' other than APA 7 allows; and titles in Title Case. Shows the reference list as it looks in the Word file.
 
 **The editorial assistant:** Optionally, check in the reference list under Your check whether the references follow APA 7 (italics, capitals, editions, issue numbers).
 
@@ -418,7 +418,9 @@ removed for review has to be back. Criteria marked "none" stay listed so the pic
 - Reads each paragraph of the reference list as one reference: the authors, the year in round brackets (four digits with an optional letter, 'n.d.' or 'in press'), then the rest.
 - Flags a reference without a year in brackets after the authors, one where the part after the year is shorter than 15 characters (title or source missing), and one with two '(year).' in it (two references run together).
 - With more than one author and no '&' in the authors, flags the missing '&' before the last author. Group authors (no commas) are left out.
+- An author list shortened with '...' or '…' is flagged unless it is what APA 7 asks for 21 or more authors: exactly 19 authors ('Surname, I.') before it and the last author after it, without '&'. 'Doe, J., Lee, K., ... & Smith, B.' is flagged.
 - Flags a reference that comes before the one above it in the alphabet, by the first author's surname; when the first three letters are the same, the order is not judged.
+- Works by exactly the same author(s) one after the other are ordered by year, oldest first ('n.d.' first, 'in press' last); 'Doe, J. (2026)' above 'Doe, J. (2025)' is flagged. Works with other co-authors are not judged.
 - Title Case: the title is what follows '(year). ' up to the first full stop or question mark. Of its words of four letters or more, the first word, the word after a colon and words in capitals (COVID) are left out. When three or more remain and every one starts with a capital, the title is flagged: APA 7 uses sentence case.
 - Shows the list as it looks in the Word file, with italics and bold, for the optional look at APA 7.
 

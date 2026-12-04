@@ -165,9 +165,10 @@ def citations(context, criterion) -> dict:
 
 
 def reference_format(context, criterion) -> dict:
-    """G21: the structural slips in APA 7 — missing parts, entries run together, order, '&' before the last author."""
+    """G21: the structural slips in APA 7 — missing parts, entries run together, order, '&' before the last author,
+    an author list shortened with '…', titles in Title Case."""
     findings = []
-    previous = ""
+    previous, before = "", None
 
     def flag(group, text, short):
         findings.append({"text": text, "group": group, "short": short})
@@ -180,22 +181,41 @@ def reference_format(context, criterion) -> dict:
             flag("Title or source missing", f"Title or source missing: “{p.text[:70]}…”", f"“{p.text[:70]}…”")
         if len(re.findall(r"\(\d{4}[a-z]?\)\.", p.text)) > 1:
             flag("Two references that seem to run together", f"Two references seem to run together: “{p.text[:70]}…”", f"“{p.text[:70]}…”")
-        if entry["count"] > 1 and not entry["group"] and "&" not in entry["authors"]:
-            flag("No '&' before the last author", f"No '&' before the last author: “{entry['authors'][:70]}”", f"“{entry['authors'][:70]}”")
+        listed = re.split(r"\.\.\.|…", entry["authors"])  # before and after an ellipsis
+        if len(listed) == 1 and entry["count"] > 1 and not entry["group"] and "&" not in entry["authors"]:
+            flag("No '&' before the last author", f"No '&' before the last author: “{cut(entry['authors'], 70)}”", f"“{cut(entry['authors'], 70)}”")
+        if len(listed) > 1 and (len(re.findall(r",\s*[A-Z]\.", listed[0])) != 19 or "&" in listed[1]):
+            flag("Author lists shortened with “…” (APA 7 names all authors up to 20; with 21 or more, the first 19, “…” and the "
+                 "last author, without “&”)", f"Author list shortened with “…”: “{cut(entry['authors'], 70)}”",
+                 f"“{cut(entry['authors'], 70)}”")
         if previous and entry["first"] < previous and previous[:3] != entry["first"][:3]:
-            flag("Out of alphabetical order", f"Out of alphabetical order: “{entry['authors'][:50]}” comes after “{previous[:30]}”",
-                 f"“{entry['authors'][:50]}” after “{previous[:30]}”")
-        previous = entry["first"]
+            flag("Out of alphabetical order", f"Out of alphabetical order: “{cut(entry['authors'], 50)}” comes after “{cut(previous, 30)}”",
+                 f"“{cut(entry['authors'], 50)}” after “{cut(previous, 30)}”")
+        if before and same_authors(entry, before) and year_order(entry["year"]) < year_order(before["year"]):
+            label, earlier = f"{cut(entry['authors'], 40)} ({entry['year']})", f"{cut(before['authors'], 40)} ({before['year']})"
+            flag("The same authors not ordered by year (APA 7: oldest first)", f"Not ordered by year: “{label}” comes after “{earlier}”",
+                 f"“{label}” after “{earlier}”")
+        previous, before = entry["first"], entry
         words = title_of(entry).split()
         long = [w.strip("“”\"'(),;:") for i, w in enumerate(words) if i and not words[i - 1].endswith(":")]
         long = [w for w in long if len(w) >= 4 and not w.isupper()]
         if len(long) >= 3 and all(w[0].isupper() for w in long):
             flag("Titles in Title Case (APA 7 uses sentence case: a capital only for the first word, the first word after a "
-                 "colon, and names)", f"Title in Title Case: “{title_of(entry)[:70]}”", f"“{title_of(entry)[:70]}”")
+                 "colon, and names)", f"Title in Title Case: “{cut(title_of(entry), 70)}”", f"“{cut(title_of(entry), 70)}”")
     listing = [[{"text": t, "i": i, "b": b} for t, i, b in p.styled] for p in context.references]
     return {"findings": findings[:30], "notes": [f"{len(context.references)} references read.",
                                                  {"you": True, "kind": "references", "entries": listing,
                                                   "text": f"{len(context.references)} references, shown as in the Word file (italics and bold kept)."}]}
+
+
+def same_authors(one: dict, other: dict) -> bool:
+    """The same author(s) in the same order, whatever the spaces and punctuation."""
+    return re.sub(r"\W", "", one["authors"].casefold()) == re.sub(r"\W", "", other["authors"].casefold())
+
+
+def year_order(year: str) -> str:
+    """A year as APA 7 orders works by the same authors: 'n.d.' first, then by year and letter, 'in press' last."""
+    return {"n.d.": "0", "in press": "9999"}.get(year, year)
 
 
 def doi_format(context, criterion) -> dict:

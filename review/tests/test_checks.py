@@ -328,6 +328,18 @@ class PlainWordsTests(SimpleTestCase):
                    "Brandt, V., & Clay, V. (2006). Using thematic analysis in health: A practical guide for COVID research. Journal, 3(2), 77–101."]
         found = reference_format(SimpleNamespace(references=[SimpleNamespace(text=e, styled=[]) for e in entries]), {})["findings"]
         self.assertEqual([f["short"] for f in found], ["“Conducting Semi-Structured Interviews With Older Adults”"])
+        nineteen = ", ".join(f"Author{chr(65 + i)}, J." for i in range(19))
+        entries = ["Doe, J., Lee, K., Hill, P., ... & Smith, B. (2026). One study. Journal, 1, 1.",
+                   f"{nineteen}, ... Smith, B. (2026). Two studies. Journal, 1, 1.",
+                   "Lee, K. (2026). An Unusually Long Title That Keeps On Going Well Past Seventy Characters In Title Case. Journal, 1, 1."]
+        found = reference_format(SimpleNamespace(references=[SimpleNamespace(text=e, styled=[]) for e in entries]), {})["findings"]
+        self.assertEqual([f["group"][:31] for f in found], ["Author lists shortened with “…”", "Out of alphabetical order",
+                                                            "Titles in Title Case (APA 7 use"])
+        self.assertTrue(found[2]["short"].endswith(" …”"))  # cut between words, never inside one
+        same = [f"Statistics Agency. ({year}). A page about a survey. https://www.example.org"
+                for year in ("2026, May 4", "2025", "2025", "in press")]
+        found = reference_format(SimpleNamespace(references=[SimpleNamespace(text=e, styled=[]) for e in same]), {})["findings"]
+        self.assertEqual([f["short"] for f in found], ["“Statistics Agency. (2025)” after “Statistics Agency. (2026)”"])
         # Crossref keeps the part after the colon as a subtitle: the same work, however the reference writes it
         for written, title, subtitle in (
                 ("Reaching the quiet participant: Ways of recruiting quiet, hard-to-reach, and isolated groups",
