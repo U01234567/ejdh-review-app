@@ -1,0 +1,8 @@
+{% extends "review/base.html" %}
+{% block content %}
+<h1>Overview</h1>
+<p class="lede">The last check of an accepted manuscript before typesetting. Everything stays on this computer.</p>
+<div class="buttons"><a class="button" href="/new/">Start a new review</a></div>
+<h2>Manuscripts to review</h2>
+{% include "review/projects.html" %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% load readable %}
+<ul class="notes">
+{% for n in notes %}
+  {% if n.kind == "affiliations" %}
+  <li class="plain"><table class="aff">
+    <thead><tr><th>Author</th><th>Affiliation(s)</th></tr></thead>
+    <tbody>{% for a in n.authors %}<tr><td>{{ a.name }}</td><td>
+      {% for item in a.items %}<div class="aff-line"><span class="aff-n">{{ item.n }}.</span><span class="aff-label aff-{{ item.n }}{% if item.missing %} missing{% endif %}">{{ item.text }}</span></div>{% endfor %}
+      <div class="aff-count">Count: <b class="{% if a.bad %}bad{% endif %}">{{ a.count }}</b></div></td></tr>{% endfor %}</tbody>
+  </table></li>
+  {% elif n.kind == "references" %}
+  <li class="plain">{% if n.text %}<p class="help" style="margin:0 0 4px">{{ n.text }}</p>{% endif %}<div class="reflist">{% for entry in n.entries %}<p>{% for r in entry %}{% if r.i and r.b %}<b><i>{{ r.text|links }}</i></b>{% elif r.i %}<i>{{ r.text|links }}</i>{% elif r.b %}<b>{{ r.text|links }}</b>{% else %}{{ r.text|links }}{% endif %}{% endfor %}</p>{% endfor %}</div></li>
+  {% elif n.rows %}
+  <li class="plain"><table>{% if n.head %}<thead><tr>{% for h in n.head %}<th>{{ h }}</th>{% endfor %}</tr></thead>{% endif %}<tbody>{% for row in n.rows %}<tr>{% for cell in row %}<td>{{ cell|links }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></li>
+  {% elif n.text %}
+  <li class="plain"><div class="quoted" data-marks="{{ n.marks|json }}" data-names="{{ n.names|json }}">{{ n.text|linebreaksbr }}</div>{% if n.legend %}<p class="help" style="margin:4px 0 0">{{ n.legend }}</p>{% endif %}</li>
+  {% elif n.head %}
+  <li class="plain help">{{ n.head|first }}: none.</li>
+  {% else %}
+  <li>{{ n|links }}</li>
+  {% endif %}
+{% endfor %}
+</ul>

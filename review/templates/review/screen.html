@@ -1,0 +1,138 @@
+{% extends "review/base.html" %}
+{% load readable %}
+{% block title %}{% block page %}Manuscript{% endblock %}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<form id="token" hidden>{% csrf_token %}</form>
+{% if changed %}
+<div class="notice warn">
+  <strong>Changed outside the app:</strong> {{ changed|join:", " }}. The app keeps a backup of every file it imported.
+  {% for name in changed %}
+  <form method="post" action="/p/{{ id }}/restore/" style="display:inline">{% csrf_token %}<input type="hidden" name="name" value="{{ name }}"><button type="submit" class="quiet small">Restore {{ name }}</button></form>
+  {% endfor %}
+  Or keep the changed version: nothing is overwritten unless you restore.
+</div>
+{% endif %}
+<div class="screen" id="screen">
+  <div class="left">
+    <div class="ghost" data-show="left" title="Show the left panel">Manuscript · progress · files</div>
+    <div class="card project compact{% if minimised %} min{% endif %}" id="card-manuscript">
+      <div class="panel-head"><div class="meta">Manuscript · version {{ number }}</div><span class="summary"></span><button type="button" class="mini" data-min="card-manuscript" title="Minimise or show">–</button></div>
+      <div class="body">
+        <h1 style="margin:6px 0 4px;font-size:18px" id="card-title">{{ metadata.title|default:"(no title yet)" }}</h1>
+        <p style="margin:0 0 2px;font-size:14px" id="card-authors">{{ metadata.authors|default:"(no authors noted)" }}</p>
+        <ul class="facts">
+          <li>Imported {{ metadata.imported|readable }}</li>
+          <li>Updated {{ metadata.updated|readable }}</li>
+          {% if metadata.submission_number %}<li>Submission {{ metadata.submission_number }}</li>{% endif %}
+          {% if metadata.article_type %}<li>{{ metadata.article_type }}</li>{% endif %}
+          {% if metadata.reviewer %}<li>Reviewer {{ metadata.reviewer }}</li>{% endif %}
+        </ul>
+      </div>
+    </div>
+    <div class="card compact{% if minimised %} min{% endif %}" id="card-progress">
+      <div class="panel-head"><h2>Progress</h2><span class="summary" id="progress-summary">{{ step }}/6 · {{ label }}</span><button type="button" class="mini" data-min="card-progress" title="Minimise or show">–</button></div>
+      <div class="body">
+      <ol class="steps" id="steps">
+      {% for s in steps %}
+        {% ifchanged s.phase %}<li class="phase">{{ s.phase }}</li>{% endifchanged %}
+        <li class="{% if s.done %}done{% endif %}{% if s.showing %} showing{% endif %}{% if s.started %} started{% endif %}">
+          <i class="dot"></i><span class="step-label">{{ s.number }} · {{ s.label }}</span>
+          <span class="actions">
+          {% if s.number == 1 %}<a class="pill" href="/p/{{ id }}/new-round/">Import revised version</a>{% if reports %}<span class="pill busy" title="A report of version {{ number }} was already exported, so this version is closed. Import the new files as version {{ number|add:1 }} with Import revised version.">Import this version again</span>{% else %}<a class="pill" href="/p/{{ id }}/reimport/" title="Replace the files of version {{ number }}, for instance to add the plagiarism report">Import this version again</a>{% endif %}
+          {% elif s.number == 2 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/details/">{% if s.done %}View / edit{% else %}Fill in{% endif %}</a>
+          {% elif s.number == 3 %}{% if step >= 2 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/components/">{% if s.done %}Verify / relink{% else %}Verify and link{% endif %}</a>{% endif %}
+          {% elif s.number == 4 %}{% if step >= 3 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/run/">{% if running %}Running…{% elif s.done %}Checks{% else %}Run checks{% endif %}</a>{% endif %}
+          {% elif s.number == 5 %}{% if step >= 4 %}<a class="pill{% if s.showing %} now{% elif view == 'run' and step == 4 and not outdated %} now{% endif %}" href="/p/{{ id }}/">Go through checks</a>{% endif %}
+          {% elif s.number == 6 %}{% if step >= 4 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/export/">{% if reports %}Reports{% else %}Generate report{% endif %}</a>{% endif %}
+          {% endif %}
+          </span>
+        </li>
+      {% endfor %}
+      </ol>
+      </div>
+    </div>
+    {% if areas %}
+    <div class="card compact" id="card-checks">
+      <div class="panel-head"><h2>Checks</h2><span class="help" id="checks-summary"></span></div>
+      <ul class="tree" id="checks-tree">
+      {% for area in areas %}
+        <li class="closed" data-area="{{ forloop.counter }}">
+          <div class="row area-row"><span class="arrow">▾</span><span class="tick">{% if area.done %}✓{% endif %}</span><span class="text">{{ area.name }}</span><span class="count{% if area.points %} bad{% endif %}">{% if area.points %}{{ area.points }}{% endif %}</span></div>
+          <ul>
+          {% for e in area.criteria %}
+            <li><a class="row crit-row" href="/p/{{ id }}/#{{ e.criterion.id }}" data-cid="{{ e.criterion.id }}"><span class="arrow none">▾</span><i class="cdot {% if e.criterion.checked == 'automated' %}robot{% elif e.criterion.checked == 'manual' %}you{% else %}both{% endif %}{% if e.done %} done{% elif e.automated_done %} half{% endif %}"></i><span class="text">{{ e.criterion.title }}</span><span class="count{% if e.points %} bad{% endif %}">{% if e.points %}{{ e.points|length }}{% elif e.done %}✓{% endif %}</span></a></li>
+          {% endfor %}
+          </ul>
+        </li>
+      {% endfor %}
+      </ul>
+      <p class="help" style="margin:8px 0 0;font-size:12px">Dot per check: purple the app, orange-red you, split both; filled when done. ✓ complete · red number: points for the author(s).</p>
+    </div>
+    {% endif %}
+    <div class="card compact" id="card-files">
+      <div class="panel-head"><h2>Files</h2><form method="post" action="/p/{{ id }}/open/" style="margin:0">{% csrf_token %}<input type="hidden" name="what" value="folder"><input type="hidden" name="back" value="{{ request.path }}"><button type="submit" class="pill" title="Open the manuscript's folder on this computer">Open folder</button></form></div>
+      {% for group, items in files.items %}
+      <div class="meta" style="margin-top:6px">{{ group }}</div>
+      <ul class="filelist">
+      {% for f in items %}
+        <li><span title="{{ f.path }}">{{ f.name }}</span><form method="post" action="/p/{{ id }}/open/">{% csrf_token %}<input type="hidden" name="name" value="{{ f.path }}"><input type="hidden" name="back" value="{{ request.path }}"><button type="submit" class="pill">Open</button></form></li>
+      {% empty %}<li><span class="help">none yet</span></li>{% endfor %}
+      </ul>
+      {% endfor %}
+      <p class="help" style="margin:6px 0 0;font-size:12px">projects/{{ id }}/ · files open in Word; the app keeps working.</p>
+    </div>
+  </div>
+  <div class="divider" id="divider" title="Drag to resize"><div class="grip">⋮</div></div>
+  <div class="right">
+    <div class="ghost blue" data-show="right" title="Show the workspace">Workspace</div>
+    <div class="ws-head">{% block head %}{% endblock %}</div>
+    <div class="ws-body" id="ws-body"><div class="scroll-hint top"></div>{% block workspace %}{% endblock %}<div class="scroll-hint bottom"></div></div>
+    {% block foot %}{% endblock %}
+  </div>
+</div>
+<script>
+(function () {
+  var screen = document.getElementById("screen"), csrf = document.querySelector("#token [name=csrfmiddlewaretoken]").value;
+  window.ejdhCsrf = csrf;
+  var layout = {}; try { layout = JSON.parse(localStorage.getItem("ejdh-layout") || "{}"); } catch (e) {}
+  function applyLayout() {
+    screen.style.setProperty("--left", (layout.left || 360) + "px");
+    screen.classList.toggle("left-hidden", layout.panels === "right");
+    screen.classList.toggle("right-hidden", layout.panels === "left");
+    try { localStorage.setItem("ejdh-layout", JSON.stringify(layout)); } catch (e) {}
+  }
+  applyLayout();
+  var divider = document.getElementById("divider"), dragging = false;
+  divider.addEventListener("mousedown", function (e) { dragging = true; divider.classList.add("dragging"); e.preventDefault(); });
+  document.addEventListener("mousemove", function (e) { if (dragging) { layout.left = Math.max(240, Math.min(720, e.clientX / (parseFloat(document.body.style.zoom) || 1) - screen.getBoundingClientRect().left)); layout.panels = "both"; applyLayout(); } });
+  document.addEventListener("mouseup", function () { dragging = false; divider.classList.remove("dragging"); });
+  document.addEventListener("ejdh-panels", function (e) { layout.panels = e.detail; if (e.detail === "both") delete layout.left; applyLayout(); });
+  document.querySelectorAll(".ghost").forEach(function (g) { g.onclick = function () { layout.panels = "both"; applyLayout(); }; });
+  document.querySelectorAll("[data-min]").forEach(function (b) {
+    var card = document.getElementById(b.dataset.min);
+    function label() { b.textContent = card.classList.contains("min") ? "+" : "–"; }
+    label();
+    b.onclick = function () { card.classList.toggle("min"); label(); };
+    if (card.id === "card-manuscript") card.querySelector(".summary").textContent = (document.getElementById("card-title").textContent || "").slice(0, 48);
+  });
+  function fit() {  // the screen fills the window above the footer, so the workspace scrolls inside, not the page
+    // Positions from getBoundingClientRect are on screen, after the Interface size; the height is set before it.
+    var zoom = parseFloat(document.body.style.zoom) || 1, footer = document.querySelector("footer");
+    var top = screen.getBoundingClientRect().top + window.scrollY;
+    var below = (parseFloat(getComputedStyle(screen.closest("main")).paddingBottom) || 0) * zoom;
+    var foot = footer ? footer.getBoundingClientRect().height : 64;
+    screen.style.height = Math.max(320, Math.floor((window.innerHeight - top - below - foot) / zoom)) + "px";
+  }
+  fit(); window.addEventListener("resize", fit); window.addEventListener("load", fit);
+  var body = document.getElementById("ws-body");
+  function hints() { body.classList.toggle("can-up", body.scrollTop > 4); body.classList.toggle("can-down", body.scrollTop + body.clientHeight < body.scrollHeight - 4); }
+  body.addEventListener("scroll", hints); window.addEventListener("resize", hints); setTimeout(hints, 50); new MutationObserver(hints).observe(body, { childList: true, subtree: true });
+  document.querySelectorAll("#checks-tree .area-row").forEach(function (row) {
+    row.addEventListener("click", function () { var li = row.parentNode; li.classList.toggle("closed"); row.querySelector(".arrow").textContent = li.classList.contains("closed") ? "▸" : "▾"; });
+    row.querySelector(".arrow").textContent = "▸";
+  });
+})();
+</script>
+{% block script %}{% endblock %}
+{% endblock %}

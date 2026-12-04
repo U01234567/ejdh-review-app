@@ -1,0 +1,57 @@
+# Settings of the journal and of this installation. The app reads only this file for them.
+
+[journal]
+name = "European Journal of Digital Health"
+short_name = "EJDH"
+website = "https://platform.openjournals.nl/EJDH/"
+signature = "The Editorial Team of EJDH"   # how the report is signed; the reviewer's name is optional and small
+
+# The article types the journal publishes, offered when importing (optional).
+article_types = [
+  "Original research paper",
+  "Research report",
+  "Registered report",
+  "Theoretical paper",
+  "Methodological paper",
+  "Review article or meta-analysis",
+]
+
+[projects]
+# Where the project folders live. Relative to the app folder, or an absolute path.
+# Keep it outside folders that OneDrive or similar services synchronise to the cloud.
+path = "projects"
+
+[plagiarism]
+# Matches in the Turnitin report of this many words or fewer are marked "not a problem" by the app; the reviewer sees
+# them all and can restore any of them.
+not_a_problem_up_to = 15
+
+[lookups]
+# The only things that go online: web addresses, DOIs, references and ORCID iDs. Never the manuscript.
+online = true              # false: no lookups at all; those checks then say so
+service_seconds = 1        # pause between two requests to the same service (Crossref, ORCID, doi.org)
+site_seconds = 2           # pause between two visits to the same website, when checking links
+timeout_seconds = 15
+mailto = ""                # an e-mail address the services may contact about the app's requests (optional)
+
+[report]
+title = "Final check before typesetting"
+title_revised = "Final check of your revised version"
+intro = """
+This is the last check of your manuscript before it goes to the typesetters. It is not copy-editing: spelling, grammar and style remain the author(s)' responsibility.
+
+The check combines automated checks with a reviewer's own reading. The automated checks follow fixed rules{criteria_link} and ran on the reviewer's computer. No generative AI was used, and the app did not upload the manuscript anywhere. Only the web addresses, DOIs, references and ORCID iDs were looked up online, to check that they exist and work.
+
+We checked only that the supplementary materials and the references to them match. Their content was not checked and remains the authors' responsibility.
+"""
+# Added after the paragraph above when a Turnitin report was imported for the version (the plagiarism check).
+turnitin = "For the plagiarism check, the manuscript was uploaded to Turnitin under Tilburg University's licence, with storing turned off: it was not added to Turnitin's database and will not be used to compare other texts."
+link_to_criteria = false   # true: the report links to the published criteria (docs/criteria.md in the repository)
+ready = "All criteria met: the manuscript is ready for typesetting."
+ready_detail = "No changes are needed. We will pass the manuscript on to the typesetters."
+points = "{points} to address"
+points_detail = "Please send a revised version with the points below addressed. Reminders are optional."
+legend = "Each point names the check it comes from: a submission guideline of the journal, or an additional check by the editorial team."
+closing = "With kind regards,"
+# Shown behind the ⓘ next to every manual task in the app.
+spellcheck_note = "What you write here goes to the author(s) as you write it, so please check it for spelling and language. Your browser underlines spelling errors in red. No red lines, even on an obvious typo? Then English (UK) spellchecking is switched off in your browser: in Chrome or Edge go to Settings → Languages → Spell check, add English (United Kingdom) and switch on Basic spell check (not Enhanced, which sends your text to Google or Microsoft)."

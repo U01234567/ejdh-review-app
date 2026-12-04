@@ -1,0 +1,20 @@
+{% load readable %}
+{% if not rows %}
+<p class="lede">No manuscripts yet. Start a new review to import the first one.</p>
+{% else %}
+<p class="lede">Click a title to continue its review. The furthest along first, then the most recently updated.</p>
+<table>
+  <thead><tr><th>Manuscript</th><th>Status</th><th>Versions</th><th>Last updated</th><th>Files</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td><a href="/p/{{ row.id }}/">{{ row.metadata.title|default:"(no title yet)" }}</a><br><span class="meta">{{ row.metadata.authors|truncatechars:60 }}</span></td>
+      <td>{{ row.status.0 }}/6 · {{ row.status.1 }}</td>
+      <td>{{ row.rounds|length }}</td>
+      <td>{{ row.metadata.updated|readable|default:"—" }}</td>
+      <td>{% for r in row.rounds %}{{ r.manuscript.name }}{% if r.title_page %}, {{ r.title_page.name }}{% endif %}{% if r.supplementary %}, {{ r.supplementary.name }}{% endif %}{% if r.turnitin %}, {{ r.turnitin.name }}{% endif %}<br>{% endfor %}<span class="meta">{{ row.id }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}

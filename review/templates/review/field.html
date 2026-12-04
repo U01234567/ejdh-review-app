@@ -1,0 +1,8 @@
+<p>
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  <span class="how">{% if field.field.required %}<span class="req">Required.</span>{% else %}Optional.{% endif %} {{ field.help_text }}</span>
+  {{ field }}
+  {{ field.errors }}
+  {% if field.name == "title" and found.title %}<span class="found-pill"><span class="value" title="{{ found.title }}">Automatically found “{{ found.title }}” in the imported document(s)</span><button type="button" class="use" data-target="id_title" data-value="{{ found.title }}">Insert</button></span>{% endif %}
+  {% if field.name == "authors" and found.authors %}<span class="found-pill"><span class="value" title="{{ found.authors }}">Automatically found “{{ found.authors }}” in the imported document(s)</span><button type="button" class="use" data-target="id_authors" data-value="{{ found.authors }}">Insert</button></span>{% endif %}
+</p>

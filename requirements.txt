@@ -1,0 +1,15 @@
+# Every package as ~=X.Y.0: only the last number may change (docs/decisions.md).
+# The packages these pull in are listed too, so they cannot jump either.
+# All have ready-made installers for Python 3.12 to 3.14 on Windows, macOS and Linux.
+Django~=5.2.0
+asgiref~=3.12.0
+sqlparse~=0.6.0
+tzdata>=2024.1; sys_platform == "win32"  # time-zone data Django needs on Windows; data, not code
+python-docx~=1.2.0
+lxml~=6.1.0
+typing_extensions~=4.16.0
+pdfminer.six==20260107   # reads the Turnitin report; dated versions, so pinned exactly
+charset-normalizer~=3.5.0
+cryptography~=50.0.0
+cffi~=2.1.0
+pycparser~=3.0.0

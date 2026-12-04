@@ -1,0 +1,52 @@
+{% extends "review/screen.html" %}
+{% block page %}Report{% endblock %}
+{% load readable %}
+{% block head %}<h2>Step 6 · Report for the author(s)</h2><span class="help">A Word file with only what the author(s) need to know, saved in the manuscript's folder. Every version gets one.</span>{% endblock %}
+{% block workspace %}
+{% if just_made %}<div class="notice"><b>Report saved:</b> reports/{{ just_made }}</div>{% endif %}
+{% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> Run the checks again before generating a report.</div>{% endif %}
+{% if no_plagiarism_report %}<div class="notice">No plagiarism report imported for this version</div>{% endif %}
+{% if unanswered %}
+<div class="card" style="margin:0 0 12px;border-color:var(--you)">
+  <h3 style="margin:0 0 6px;color:var(--you)">{{ unanswered|length }} manual check{{ unanswered|length|pluralize }} without an answer yet</h3>
+  <p class="help" style="margin:0 0 6px">A report can still be generated; it then contains what is there now. Click a check to answer it, or mark all of them as "All in order".</p>
+  <ul class="tree" style="margin:0 0 10px">
+  {% for c in unanswered %}<li><a class="row crit-row" href="/p/{{ id }}/#{{ c.id }}"><span class="arrow none">▸</span><i class="cdot {% if c.checked == 'manual' %}you{% else %}both half{% endif %}"></i><span class="text">{{ c.title }}</span><span class="tag" style="margin:0">{{ c.id }}</span></a></li>{% endfor %}
+  </ul>
+  <form method="post" action="/p/{{ id }}/export/complete/" id="complete-form" style="margin:0">{% csrf_token %}<button type="submit" class="quiet small" id="complete" style="border-color:var(--you);color:var(--you)">Mark all remaining manual checks as "All in order"</button></form>
+</div>
+{% endif %}
+<div class="card" style="margin:0">
+  <h3 style="margin:0 0 8px">Reports of this manuscript</h3>
+  {% if not all_reports %}<p class="help">No report yet.</p>{% else %}
+  <table>
+    <thead><tr><th>File</th><th>Version</th><th></th></tr></thead>
+    <tbody>
+    {% for r in all_reports %}
+      <tr><td>{{ r.name }}</td><td>{{ r.version }}</td><td style="white-space:nowrap">
+        <form method="post" action="/p/{{ id }}/open/" style="display:inline">{% csrf_token %}<input type="hidden" name="name" value="reports/{{ r.name }}"><input type="hidden" name="back" value="/p/{{ id }}/export/"><button type="submit" class="pill">Open</button></form>
+        <form method="post" action="/p/{{ id }}/open/" style="display:inline">{% csrf_token %}<input type="hidden" name="name" value="reports/{{ r.name }}"><input type="hidden" name="what" value="folder"><input type="hidden" name="back" value="/p/{{ id }}/export/"><button type="submit" class="pill">Open file location</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>{% endif %}
+  <p class="help" style="margin:10px 0 0">Attach the report to the e-mail to the author(s). A new report never overwrites an earlier one.</p>
+</div>
+{% endblock %}
+{% block foot %}
+<div class="ws-foot">
+  <span class="saved{% if just_made %} done{% endif %}"><i></i>{% if just_made %}Saved{% else %}{{ reports|length }} report{{ reports|length|pluralize }} for this version{% endif %}</span>
+  <a class="button quiet" href="/">Save &amp; close</a>
+  <form method="post" action="/p/{{ id }}/report/" style="margin:0">{% csrf_token %}<button type="submit" class="now">Generate {% if reports %}a new {% endif %}report</button></form>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var b = document.getElementById("complete");
+  if (b) b.addEventListener("click", function (e) {
+    if (b.dataset.asked) return;
+    e.preventDefault(); b.dataset.asked = "1"; b.textContent = 'This answers every open check with “All in order” without looking. Click again to confirm';
+  });
+})();
+</script>
+{% endblock %}

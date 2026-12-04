@@ -1,0 +1,35 @@
+{% extends "review/base.html" %}
+{% block title %}About the checks{% endblock %}
+{% block content %}
+<div class="sticky-head"><h1 style="margin:0">About the checks</h1><p class="help" style="margin:2px 0 0">Criteria {{ header.version }} ({{ header.date }}) · the same file (<code>criteria.toml</code>) drives the app's checks, this page and the report.</p></div>
+<p class="lede">Every check carries where it comes from. <span class="tag">Submission guideline</span> checks quote the sentence of the journal's <a href="{{ header.guidelines }}">submission guidelines</a> they come from; <span class="tag">Additional check</span> checks were added by the editorial team. <span class="who robot"><svg><use href="#i-robot"/></svg>auto</span> is what the app checks, <span class="who person"><svg><use href="#i-person"/></svg>you</span> what the editorial assistant checks.</p>
+<p class="lede">{{ header.note }}</p>
+{% for area, items in areas %}
+<h2>{{ area }}</h2>
+{% for c in items %}
+<div class="card" id="{{ c.id }}">
+  <div class="head-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px">
+    <span class="meta">{% if c.source == "guidelines" %}Submission guideline{% else %}Additional check{% endif %} #{{ c.id|slice:"1:" }}</span>
+    {% if c.checked == "automated" or c.checked == "both" %}<span class="who robot"><svg><use href="#i-robot"/></svg>auto</span>{% endif %}
+    {% if c.checked == "manual" or c.checked == "both" %}<span class="who person"><svg><use href="#i-person"/></svg>you</span>{% endif %}
+    {% if c.checked == "none" or c.checked == "undecided" %}<span class="tag" style="margin:0">{{ c.checked_label }}</span>{% endif %}
+    <span style="flex:1"></span>{% if c.weight %}<span class="tag" style="margin:0">{{ c.weight }}</span>{% endif %}
+  </div>
+  <h3 style="margin:0 0 6px">{{ c.title }}</h3>
+  {% if c.source == "guidelines" %}<p class="help" style="margin:0 0 8px">From the submission guidelines: <q>{{ c.quote|striptags }}</q></p>{% else %}<p class="help" style="margin:0 0 8px">{{ c.quote }}</p>{% endif %}
+  <table class="roles">
+    {% if c.automated %}<tr><th><span class="who robot"><svg><use href="#i-robot"/></svg>auto</span></th><td>{{ c.automated }}</td></tr>{% endif %}
+    {% if c.manual %}<tr><th><span class="who person"><svg><use href="#i-person"/></svg>you</span></th><td>{{ c.manual }}</td></tr>{% endif %}
+    {% if c.look_for %}<tr><th><span class="tag" style="margin:0">look for</span></th><td><ul style="margin:0;padding-left:18px">{% for x in c.look_for %}<li>{{ x }}</li>{% endfor %}</ul></td></tr>{% endif %}
+    {% if c.skip %}<tr><th><span class="tag" style="margin:0">skip</span></th><td>Already checked, so no need to look again:<ul style="margin:0;padding-left:18px">{% for x in c.skip %}<li>{{ x }}</li>{% endfor %}</ul></td></tr>{% endif %}
+    {% if c.why %}<tr><th><span class="tag" style="margin:0">why</span></th><td>{{ c.why }}</td></tr>{% endif %}
+    {% if c.reason %}<tr><th><span class="tag" style="margin:0">why not</span></th><td>{{ c.reason }}</td></tr>{% endif %}
+  </table>
+  {% if c.method %}<details class="method"><summary>See how the app checks this automatically</summary>
+    <ol>{% for step in c.method %}<li>{{ step }}</li>{% endfor %}</ol>
+    <p class="help" style="margin:6px 0 0">These are the exact rules the app follows today; anything outside them is not caught, which is why a finding can be dismissed and some checks have a part for a person.</p>
+  </details>{% endif %}
+</div>
+{% endfor %}
+{% endfor %}
+{% endblock %}

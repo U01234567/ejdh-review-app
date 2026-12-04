@@ -1,0 +1,58 @@
+{% extends "review/screen.html" %}
+{% block page %}Automated checks{% endblock %}
+{% load readable %}
+{% block head %}<h2>Step 4 · Automated checks</h2><span class="who robot"><svg><use href="#i-robot"/></svg>auto</span>{% if running %}<span class="help">Running… the online lookups take longest.</span>{% elif automated.finished %}<span class="help">Ran {{ automated.finished|readable }}.</span>{% else %}<span class="help">Takes a minute or two; links, references and ORCID iDs are looked up online, one at a time. The manuscript stays on this computer.</span>{% endif %}{% endblock %}
+{% block workspace %}
+{% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> The results below belong to the old components; run the checks again. Your dismissals and the points you wrote are kept.</div>{% endif %}
+{% if not confirmed %}<div class="notice"><b>First confirm the components</b> (step 3); the checks read the parts you confirm there.</div>{% endif %}
+{% if automated.finished and not outdated %}{% include "review/howto.html" with part=2 %}{% else %}{% include "review/howto.html" with part=1 %}{% endif %}
+<div class="card" style="margin:0 0 12px">
+  <div class="progress robot"><i id="progress-bar" style="width:{% if automated.finished %}100{% else %}0{% endif %}%"></i></div>
+  <p class="help" id="progress-text" style="margin:0">{% if running %}Starting…{% elif automated.finished %}All checks done.{% if not outdated %} Next: go through the checks, one by one.{% endif %}{% else %}Not run yet. The checks run in this order: first everything that reads the file, then the online lookups.{% endif %}</p>
+</div>
+{% for name, group in groups %}
+<div class="card compact rungroup" id="group-{{ name|lower }}" {% if not group %}hidden{% endif %}>
+  <h3 style="margin:0 0 4px">{{ name }} <span class="help count-label">({{ group|length }})</span></h3>
+  <ul class="runlist">
+  {% for c in group %}
+    <li data-cid="{{ c.id }}" data-online="{% if c.check in online %}1{% endif %}" class="{% if name == 'Finished' %}done{% elif name == 'Running' %}doing{% endif %}"><i class="cdot {% if c.checked == 'automated' %}robot{% else %}both{% endif %}{% if name == 'Finished' %} done{% endif %}"></i><span class="tag">{{ c.id }}</span><span class="text" style="flex:1">{{ c.title }}{% if c.check in online %} <span class="help">(online)</span>{% endif %}</span><span class="help state">{% if name == 'Running' %}running…{% endif %}</span></li>
+  {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+{% endblock %}
+{% block foot %}
+<div class="ws-foot">
+  <span class="saved{% if automated.finished and not outdated %} done{% endif %}" id="run-state"><i></i>{% if running %}Running{% elif automated.finished %}Results saved{% else %}Nothing run yet{% endif %}</span>
+  {% if confirmed and not running %}<form method="post" action="/p/{{ id }}/run/start/" style="margin:0">{% csrf_token %}<button type="submit" class="{% if outdated or not automated.finished %}now{% else %}quiet{% endif %}">{% if automated.finished %}Run again{% else %}Run the checks{% endif %}</button></form>{% endif %}
+  {% if automated.finished and not outdated %}<a class="button now" href="/p/{{ id }}/">Go through the checks ›</a>{% endif %}
+</div>
+{% endblock %}
+{% block script %}
+{% if running %}
+<script>
+(function () {
+  var id = "{{ id }}", bar = document.getElementById("progress-bar"), text = document.getElementById("progress-text");
+  var groups = { Finished: document.querySelector("#group-finished"), Running: document.querySelector("#group-running"), Waiting: document.querySelector("#group-waiting") };
+  function place(li, name) {
+    var list = groups[name].querySelector(".runlist"); if (li.parentNode !== list) list.appendChild(li);
+    li.className = name === "Finished" ? "done" : name === "Running" ? "doing" : ""; li.querySelector(".cdot").classList.toggle("done", name === "Finished");
+    li.querySelector(".state").textContent = name === "Running" ? "running…" : name === "Finished" ? "done" : "";
+  }
+  (function poll() {
+    fetch("/p/" + id + "/progress/").then(function (r) { return r.json(); }).then(function (p) {
+      bar.style.width = (100 * p.done / Math.max(1, p.total)) + "%";
+      var line = p.done + " of " + p.total + " checks done";
+      if (p.progress && p.progress.total) line += " · " + p.progress.what + ": " + p.progress.done + " of " + p.progress.total;
+      text.textContent = line;
+      document.querySelectorAll(".runlist li").forEach(function (li) {
+        var name = p.results.indexOf(li.dataset.cid) >= 0 ? "Finished" : p.current === li.dataset.cid ? "Running" : "Waiting"; place(li, name);
+      });
+      ["Finished", "Running", "Waiting"].forEach(function (n) { var c = groups[n].querySelectorAll("li").length; groups[n].hidden = !c; groups[n].querySelector(".count-label").textContent = "(" + c + ")"; });
+      if (p.finished || !p.running) location.reload(); else setTimeout(poll, 1000);
+    }).catch(function () { setTimeout(poll, 2000); });
+  })();
+})();
+</script>
+{% endif %}
+{% endblock %}

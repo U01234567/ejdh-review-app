@@ -1,0 +1,268 @@
+{% extends "review/screen.html" %}
+{% block page %}{% if slides and automated.results %}Checks{% elif step < 2 %}Details{% elif not confirmed %}Components{% else %}Automated checks{% endif %}{% endblock %}
+{% load readable %}
+{% block head %}
+{% if not slides or not automated.results %}
+  <h2>{% if step < 2 %}Step 2 · Fill in the details{% elif not confirmed %}Step 3 · Verify and link the components{% else %}Step 4 · Run the automated checks{% endif %}</h2>
+{% else %}
+  <div class="nav-slides"><button type="button" class="pill" id="prev">‹ Previous</button><span class="pos" id="pos"></span><button type="button" class="pill now" id="next">Next ›</button></div>
+  <h2 id="slide-area" style="font-size:15px;color:var(--muted);font-weight:600"></h2>
+  <div class="strip" id="strip">{% for e in slides %}<a href="#{{ e.criterion.id }}" class="dot{% if e.done %} done{% endif %}{% if e.points %} bad{% endif %}{% if e.needs_you %} you{% endif %}" data-cid="{{ e.criterion.id }}" title="{{ e.criterion.id }} · {{ e.criterion.title }}">{% if e.done and not e.points %}✓{% else %}{{ e.number }}{% endif %}</a>{% endfor %}</div>
+{% endif %}
+{% endblock %}
+{% block workspace %}
+{% if not slides or not automated.results %}
+<div class="card" style="margin:0">
+  {% if step < 2 %}<p>The title for the report, and a few details for your own reference.</p><a class="button now" href="/p/{{ id }}/details/">Fill in the details</a>
+  {% elif not confirmed %}<p>The checks only work when the app knows where the abstract, the main text, the references and the other parts start. The app finds them itself; you verify and correct where needed. Takes a minute.</p><a class="button now" href="/p/{{ id }}/components/">Verify and link components</a>
+  {% else %}<p>Takes a minute or two; links, references and ORCID iDs are looked up online, one at a time. The manuscript itself stays on this computer.</p><a class="button now" href="/p/{{ id }}/run/">Run the checks</a>{% endif %}
+</div>
+{% if step >= 3 and confirmed %}<div style="margin-top:12px">{% include "review/howto.html" with part=1 %}</div>{% endif %}
+{% else %}
+{% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> These results belong to the old components: <a href="/p/{{ id }}/run/">run the checks again</a>. Your dismissals and points are kept.</div>{% endif %}
+{% if old_points or resolved %}
+<div class="card">
+  <h3 style="margin:0 0 6px">Points from the check of version {{ number|add:"-1" }}</h3>
+  {% if resolved %}<p class="help">{{ resolved|length }} automated findings from the previous version are no longer found: {{ resolved|join:" · "|truncatechars:300 }}</p>{% endif %}
+  {% if old_points %}
+  <p class="help">Mark each point you wrote for the previous version:</p>
+  <ul class="old-points" style="list-style:none;padding:0;margin:0">
+  {% for p in old_points %}
+    <li><span class="text">{{ p.text }} <span class="tag">{{ p.criterion }}</span></span>
+      <label class="inline"><input type="radio" name="prev-{{ p.key }}" value="resolved" data-prev="{{ p.key }}" {% if p.verdict == "resolved" %}checked{% endif %}> Resolved</label>
+      <label class="inline"><input type="radio" name="prev-{{ p.key }}" value="open" data-prev="{{ p.key }}" {% if p.verdict == "open" %}checked{% endif %}> Still open</label></li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}
+{% for e in slides %}
+<section class="slide crit" id="{{ e.criterion.id }}" data-criterion="{{ e.criterion.id }}" data-area="{{ e.area }}" data-number="{{ e.number }}">
+  <div class="card" style="margin:0">
+    <div class="head-row">
+      <span class="meta">{% if e.criterion.source == "guidelines" %}Submission guideline{% else %}Additional check{% endif %} #{{ e.criterion.id|slice:"1:" }}</span>
+      {% if e.criterion.checked != "manual" %}<span class="who robot"><svg><use href="#i-robot"/></svg>auto</span>{% endif %}
+      {% if e.criterion.checked != "automated" %}<span class="who person"><svg><use href="#i-person"/></svg>you</span>{% endif %}
+      <span style="flex:1"></span>
+      <span class="tag" style="margin:0">{{ e.criterion.weight }}</span>
+      <a class="info" href="/about/checks/#{{ e.criterion.id }}" target="_blank" title="Read all about this check (opens in a new tab)">i</a>
+    </div>
+    <h3 class="title">{{ e.criterion.title }}</h3>
+    {% if not e.applies %}<p class="notice" style="margin:0 0 10px">No plagiarism report imported for this version</p>{% else %}
+    <p class="state-line {% if e.needs_you %}you{% elif e.done %}done{% else %}robot{% endif %}">{% if e.needs_you %}<svg width="14" height="14"><use href="#i-person"/></svg> Your check is still needed below.{% elif e.criterion.checked == "automated" and e.findings %}<svg width="14" height="14"><use href="#i-robot"/></svg> Automated only: look at the findings and dismiss what is not a problem; nothing else to do.{% elif e.criterion.checked == "automated" %}<svg width="14" height="14"><use href="#i-robot"/></svg> Automated only, nothing found: nothing to do here.{% else %}✓ Done.{% endif %}</p>{% endif %}
+    <table class="roles">
+      {% if e.criterion.automated %}<tr><th><span class="who robot"><svg><use href="#i-robot"/></svg>auto</span></th><td>{{ e.criterion.automated }}</td></tr>{% endif %}
+      {% if e.criterion.manual %}<tr><th><span class="who person"><svg><use href="#i-person"/></svg>you</span></th><td>{{ e.criterion.manual }}</td></tr>{% endif %}
+    </table>
+    <hr>
+    {% if e.applies %}
+    {% if e.criterion.checked != "manual" %}
+    <div class="block robot">
+      <div class="block-title"><svg width="16" height="16"><use href="#i-robot"/></svg> Possible problems found by the app</div>
+      {% if e.result %}
+        <ul class="findings">
+          {% for g in e.finding_groups %}
+          {% if g.title %}<li class="group-title">{{ g.title }}<span class="n">{{ g.items|length }}</span></li>{% endif %}
+          {% for f in g.items %}
+          <li data-key="{{ f.key }}" class="{% if g.title %}in-group{% endif %}{% if f.dismissed %} dismissed{% endif %}"{% if f.auto_dismiss %} data-auto="{{ f.auto_dismiss }}"{% endif %}{% if f.dismissed %} data-reason="{{ f.reason }}"{% if f.by_app %} data-by-app="1"{% endif %}{% endif %}><span class="text">{% if f.marks %}{{ f.short|marked:f.marks }}{% elif g.title and f.short %}{{ f.short|links }}{% else %}{{ f.text|links }}{% endif %}</span>{% if f.kind %}<span class="change kind">{{ f.kind }}</span>{% endif %}{% if f.words %}<span class="change words">{{ f.words }} words</span>{% endif %}{% if f.change %}<span class="change {{ f.change }}">{{ f.change }}</span>{% endif %}{% if f.dismissed %}<span class="help">{% if f.by_app %}{{ f.reason }}{% else %}dismissed{% if f.reason %}: {{ f.reason }}{% endif %}{% endif %}</span><button type="button" class="restore">Restore</button>{% else %}<button type="button" class="dismiss">Not a problem</button>{% endif %}</li>
+          {% endfor %}
+          {% endfor %}
+          {% for f in e.dismissed %}
+          <li class="dismissed" data-key="{{ f.key }}" data-reason="{{ f.reason }}"><span class="text">{{ f.text|links }}</span><span class="help">dismissed{% if f.reason %}: {{ f.reason }}{% endif %}</span><button type="button" class="restore">Restore</button></li>
+          {% endfor %}
+          {% if not e.finding_groups and not e.dismissed %}<li><span class="text help">{% if e.result.failed %}Not checked by the app: see the note below.{% else %}Nothing to report: all in order for this check.{% endif %}</span></li>{% endif %}
+        </ul>
+        <details class="full" style="margin-top:10px"><summary>Full result of this check, for transparency: everything the app saw</summary>
+          <p class="read-from">Read from: {% for f in e.result.read_from %}<code>{{ f }}</code>{% if not forloop.last %} and {% endif %}{% endfor %}</p>
+          {% include "review/notes.html" with notes=e.full_notes %}
+        </details>
+      {% else %}<p class="help" style="margin:0">Not run yet.</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if e.criterion.checked != "automated" %}
+    <div class="block you manual">
+      <div class="block-title"><svg width="16" height="16"><use href="#i-person"/></svg> Your check <span class="info" style="margin-left:4px;cursor:help" title="About what you write">i</span></div>
+      <p class="info-text">{{ spellcheck_note }}</p>
+      {% if e.criterion.look_for %}<div class="look"><div class="look-title">Look for</div><ul>{% for x in e.criterion.look_for %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if e.criterion.skip %}<div class="look skip"><div class="look-title">Already checked, so no need to look again</div><ul>{% for x in e.criterion.skip %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if e.you_notes %}<div class="to-look">{% include "review/notes.html" with notes=e.you_notes %}</div>{% endif %}
+      {% if e.criterion.id == "X06" %}{% if images %}
+      <p class="help" style="margin:0 0 6px">{{ images|length }} pictures, in the order they appear in the file. Click one to enlarge; zoom with the scroll wheel or the buttons, drag to move.</p>
+      <div class="thumbs">{% for img in images %}<figure><img class="zoomable" src="/p/{{ id }}/media/{{ img.name }}" alt="Picture {{ forloop.counter }}" data-caption="Picture {{ forloop.counter }} · {{ img.kind }}{% if img.width %} · {{ img.width }} × {{ img.height }} px{% endif %}" loading="lazy"><figcaption>Picture {{ forloop.counter }} · {{ img.kind }}{% if img.width %} · {{ img.width }} × {{ img.height }} px{% endif %}</figcaption></figure>{% endfor %}</div>
+      {% else %}<p class="help">The file has no pictures.</p>{% endif %}{% endif %}
+      <label class="inline"><input type="radio" name="outcome-{{ e.criterion.id }}" value="ok" {% if e.manual.outcome == "ok" %}checked{% endif %}> All in order</label>
+      <label class="inline"><input type="radio" name="outcome-{{ e.criterion.id }}" value="points" {% if e.manual.outcome == "points" %}checked{% endif %}> Points for the author(s)</label>
+      <div class="points" {% if e.manual.outcome != "points" %}hidden{% endif %}>
+        {% for p in e.manual.points %}<p><textarea rows="2" spellcheck="true" lang="en-GB">{{ p }}</textarea><button type="button" class="quiet x" title="Remove this point">×</button></p>{% endfor %}
+        <button type="button" class="add">+ Add a point</button>
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    <div class="slide-nav"><button type="button" class="pill prev-b">‹ Previous</button><button type="button" class="pill now next-b">Next ›</button></div>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block foot %}
+{% if slides and automated.results %}
+<div class="ws-foot">
+  <span class="saved done" id="saved"><i></i>Saved</span>
+  <a class="button quiet" href="/">Save &amp; close</a>
+  <a class="button now" href="/p/{{ id }}/export/">To the report</a>
+</div>
+{% endif %}
+{% endblock %}
+{% block script %}
+{% if slides and automated.results %}
+<script>
+(function () {
+  var id = "{{ id }}", csrf = window.ejdhCsrf;
+  // --- the slides: one check at a time, in the order of the report; the tree on the left follows ---
+  var slides = [].slice.call(document.querySelectorAll(".slide")), current = 0;
+  function show(i, push) {
+    current = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle("current", j === current); });
+    var s = slides[current];
+    document.getElementById("pos").textContent = (current + 1) + " / " + slides.length;
+    ["prev", "next"].forEach(function (id) { var b = document.getElementById(id); b.disabled = id === "prev" ? current === 0 : current === slides.length - 1; });
+    document.querySelectorAll(".prev-b").forEach(function (b) { b.disabled = current === 0; });
+    document.querySelectorAll(".next-b").forEach(function (b) { b.disabled = current === slides.length - 1; });
+    document.querySelectorAll("#strip .dot").forEach(function (d, j) { d.classList.toggle("current", j === current); });
+    document.getElementById("slide-area").textContent = s.dataset.area;
+    document.querySelectorAll("#checks-tree .crit-row").forEach(function (r) {
+      var on = r.dataset.cid === s.dataset.criterion; r.classList.toggle("current", on);
+      if (on) { var li = r.closest("li[data-area]"); if (li) { li.classList.remove("closed"); li.querySelector(".arrow").textContent = "▾"; } }
+    });
+    document.getElementById("ws-body").scrollTop = 0; window.scrollTo(0, 0);
+    if (push !== false) history.replaceState(null, "", "#" + s.dataset.criterion);
+  }
+  document.getElementById("prev").onclick = function () { show(current - 1); };
+  document.getElementById("next").onclick = function () { show(current + 1); };
+  document.querySelectorAll(".prev-b").forEach(function (b) { b.onclick = function () { show(current - 1); }; });
+  document.querySelectorAll(".next-b").forEach(function (b) { b.onclick = function () { show(current + 1); }; });
+  document.querySelectorAll("#strip .dot").forEach(function (d) { d.addEventListener("click", function (e) { e.preventDefault(); show(slides.findIndex(function (s) { return s.dataset.criterion === d.dataset.cid; })); }); });
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  document.querySelectorAll(".quoted").forEach(function (q) {  // the words and names a check recognised, marked in the text
+    var marks = [], names = [];
+    try { marks = JSON.parse(q.dataset.marks || "[]") || []; names = JSON.parse(q.dataset.names || "[]") || []; } catch (e) {}
+    names.forEach(function (n) { q.innerHTML = q.innerHTML.replace(new RegExp(escapeRe(n[0])), '<mark class="name ' + n[1] + '">' + n[0] + "</mark>"); });
+    if (marks.length) q.innerHTML = q.innerHTML.replace(new RegExp("(" + marks.map(escapeRe).join("|") + ")([a-z]*)", "gi"), "<mark>$1$2</mark>");  // a role given as a stem ("conceptuali") marks the whole word
+  });
+  document.querySelectorAll("#checks-tree .crit-row").forEach(function (r) { r.addEventListener("click", function (e) { e.preventDefault(); show(slides.findIndex(function (s) { return s.dataset.criterion === r.dataset.cid; })); }); });
+  var start = slides.findIndex(function (s) { return "#" + s.dataset.criterion === location.hash; });
+  show(start >= 0 ? start : 0, false);
+  window.addEventListener("hashchange", function () { var i = slides.findIndex(function (s) { return "#" + s.dataset.criterion === location.hash; }); if (i >= 0) show(i, false); });
+  // --- the reviewer's input: collected from the page, saved a moment after every change ---
+  function state() {
+    var s = { manual: {}, dismissed: {}, kept: [], previous: {} };
+    document.querySelectorAll(".crit").forEach(function (crit) {
+      var cid = crit.dataset.criterion, outcome = crit.querySelector("input[type=radio][name^=outcome]:checked");
+      if (crit.querySelector(".manual")) s.manual[cid] = { outcome: outcome ? outcome.value : "", points: [].map.call(crit.querySelectorAll(".points textarea"), function (t) { return t.value; }) };
+      crit.querySelectorAll(".findings li.dismissed:not([data-by-app])").forEach(function (li) { s.dismissed[li.dataset.key] = { reason: li.dataset.reason || "" }; });
+      crit.querySelectorAll(".findings li[data-auto]:not(.dismissed)").forEach(function (li) { s.kept.push(li.dataset.key); });  // marked by the app, restored by you
+    });
+    document.querySelectorAll("input[data-prev]:checked").forEach(function (r) { s.previous[r.dataset.prev] = r.value; });
+    return s;
+  }
+  var history_ = [JSON.stringify(state())], future = [], timer = null, savedEl = document.getElementById("saved");
+  function setSaved(cls, text) { savedEl.className = "saved " + cls; savedEl.lastChild.textContent = text; }
+  function save(now) {
+    clearTimeout(timer); setSaved("saving", "Saving…");
+    timer = setTimeout(function () {
+      fetch("/p/" + id + "/save/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(state()) })
+        .then(function (r) { return r.json(); }).then(function (a) { setSaved(a.saved ? "done" : "", a.saved ? "Saved " + a.when.slice(11) : "Not saved"); if (a.areas) refresh(a); })
+        .catch(function () { setSaved("", "Not saved: is the app still running?"); });
+    }, now ? 300 : 2000);
+  }
+  function refresh(a) {
+    document.getElementById("progress-summary").textContent = a.step + "/6 · " + a.label;
+    document.querySelectorAll("#steps li:not(.phase)").forEach(function (li, i) { li.classList.toggle("done", i + 1 <= a.step); });
+    document.querySelectorAll("#checks-tree > li").forEach(function (li, i) {
+      var area = a.areas[i]; if (!area) return;
+      li.querySelector(".area-row .tick").textContent = area.done ? "✓" : "";
+      var count = li.querySelector(".area-row .count"); count.textContent = area.points ? area.points : ""; count.classList.toggle("bad", area.points > 0);
+      (area.criteria || []).forEach(function (c) {
+        var row = li.querySelector('.crit-row[data-cid="' + c.id + '"]'); if (!row) return;
+        var d = row.querySelector(".cdot"); d.classList.toggle("done", c.done); d.classList.toggle("half", !c.done && c.automated_done);
+        var cnt = row.querySelector(".count"); cnt.textContent = c.points ? c.points : c.done ? "✓" : ""; cnt.classList.toggle("bad", c.points > 0);
+        var dot = document.querySelector('#strip .dot[data-cid="' + c.id + '"]');
+        if (dot) { dot.classList.toggle("done", c.done); dot.classList.toggle("bad", c.points > 0); dot.textContent = (c.done && !c.points) ? "✓" : dot.dataset.n || dot.textContent;
+          var slide = document.getElementById(c.id), state = slide && slide.querySelector(".state-line");
+          if (state && slide.querySelector(".manual")) { state.className = "state-line " + (c.done ? "done" : "you"); state.innerHTML = c.done ? "✓ Done." : '<svg width="14" height="14"><use href="#i-person"/></svg> Your check is still needed below.'; } }
+      });
+    });
+  }
+  function changed() { var s = JSON.stringify(state()); if (s !== history_[history_.length - 1]) { history_.push(s); future = []; } save(false); }
+  function restoreState(s) {
+    var st = JSON.parse(s);
+    document.querySelectorAll(".crit").forEach(function (crit) {
+      var cid = crit.dataset.criterion, m = st.manual[cid];
+      if (m) {
+        crit.querySelectorAll("input[type=radio][name^=outcome]").forEach(function (r) { r.checked = r.value === m.outcome; });
+        var points = crit.querySelector(".points"); points.hidden = m.outcome !== "points";
+        points.querySelectorAll("p").forEach(function (p) { p.remove(); }); m.points.forEach(function (text) { addPoint(points, text); });
+      }
+      crit.querySelectorAll(".findings li[data-key]").forEach(function (li) {
+        var d = st.dismissed[li.dataset.key], byApp = !d && li.dataset.auto && st.kept.indexOf(li.dataset.key) < 0;
+        setDismissed(li, !!d || !!byApp, d ? d.reason : byApp ? li.dataset.auto : "", byApp);
+      });
+    });
+    document.querySelectorAll("input[data-prev]").forEach(function (r) { r.checked = st.previous[r.dataset.prev] === r.value; });
+    save(false);
+  }
+  function addPoint(points, text) {
+    var p = document.createElement("p");
+    p.innerHTML = '<textarea rows="2" spellcheck="true" lang="en-GB"></textarea><button type="button" class="quiet x" title="Remove this point">×</button>';
+    p.querySelector("textarea").value = text || ""; points.insertBefore(p, points.querySelector("button.add")); return p;
+  }
+  function setDismissed(li, yes, reason, byApp) {
+    li.classList.toggle("dismissed", yes); li.dataset.reason = yes ? (reason || "") : "";
+    if (byApp) li.dataset.byApp = "1"; else delete li.dataset.byApp;
+    var extra = li.querySelector(".help"); if (extra) extra.remove(); var ask = li.querySelector(".ask"); if (ask) ask.remove();
+    var button = li.querySelector("button");
+    if (yes) { button.textContent = "Restore"; button.className = "restore"; if (reason) { var h = document.createElement("span"); h.className = "help"; h.textContent = byApp ? reason : "dismissed: " + reason; li.insertBefore(h, button); } }
+    else { button.textContent = "Not a problem"; button.className = "dismiss"; }
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t.classList.contains("dismiss")) {
+      var li = t.closest("li");
+      if (!li.querySelector(".ask")) { var ask = document.createElement("span"); ask.className = "ask"; ask.innerHTML = '<input type="text" placeholder="Reason (optional)" maxlength="200"> <button type="button" class="ok">Dismiss</button>'; li.insertBefore(ask, t); ask.querySelector("input").focus(); return; }
+    }
+    if (t.classList.contains("ok")) { var li2 = t.closest("li"); setDismissed(li2, true, li2.querySelector(".ask input").value.trim()); changed(); }
+    if (t.classList.contains("restore")) { setDismissed(t.closest("li"), false, ""); changed(); }
+    if (t.classList.contains("add")) { addPoint(t.parentNode, "").querySelector("textarea").focus(); changed(); }
+    if (t.classList.contains("x")) { var p = t.parentNode, ta = p.querySelector("textarea"); if (ta.value.trim() && !p.dataset.asked) { p.dataset.asked = "1"; t.textContent = "Remove this point? Click again"; return; } p.remove(); changed(); }
+    if (t.classList.contains("info") && t.tagName === "SPAN") { t.closest(".block").querySelector(".info-text").classList.toggle("open"); }
+    if (t.classList.contains("keep")) { var box = t.closest(".ask-box"), manual = box.closest(".manual"); box.remove(); manual.querySelector('input[value="points"]').checked = true; }
+    if (t.classList.contains("hide-points")) { var box2 = t.closest(".ask-box"); box2.closest(".manual").querySelector(".points").hidden = true; box2.remove(); changed(); }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.matches("input[type=radio][name^=outcome]")) {
+      var manual = t.closest(".manual"), points = manual.querySelector(".points");
+      var written = [].some.call(points.querySelectorAll("textarea"), function (ta) { return ta.value.trim(); });
+      if (t.value === "ok" && written) {  // hard work is never hidden without a word
+        var box = document.createElement("div"); box.className = "ask-box";
+        box.innerHTML = 'You already wrote one or more points. "All in order" leaves them out of the report (they stay here until you remove them). <button type="button" class="hide-points">Leave them out</button><button type="button" class="quiet keep">Keep the points</button>';
+        manual.insertBefore(box, points); return;
+      }
+      points.hidden = t.value !== "points";
+    }
+    if (t.matches("input, textarea")) changed();
+  });
+  document.addEventListener("input", function (e) { if (e.target.matches("textarea")) changed(); });
+  document.addEventListener("keydown", function (e) {
+    var mod = e.ctrlKey || e.metaKey, typing = e.target.matches("textarea, input[type=text]");
+    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); save(true); }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); if (history_.length > 1) { future.push(history_.pop()); restoreState(history_[history_.length - 1]); } }
+    if (mod && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z")) && !typing) { e.preventDefault(); if (future.length) { var s = future.pop(); history_.push(s); restoreState(s); } }
+    if (!typing && !mod && e.key === "ArrowRight") show(current + 1);
+    if (!typing && !mod && e.key === "ArrowLeft") show(current - 1);
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

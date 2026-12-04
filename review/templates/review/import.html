@@ -1,0 +1,14 @@
+{% extends "review/base.html" %}
+{% block title %}{% if reimport %}Import this version again{% elif 'revised' in heading %}Import revised version{% else %}New review{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if closed %}<div class="notice warn">A report of version {{ number }} was already exported, so this version is closed. Import the new files as version {{ number|add:1 }} with <a href="../new-round/">Import revised version</a>.</div>
+{% else %}{% if reimport %}<div class="notice warn" style="font-size:16px"><b>This replaces version {{ number }}: its files, the linked components, the results of the checks, your dismissals and your points. It cannot be undone.</b> The details of the manuscript, the earlier versions and the looked-up references stay.</div>{% endif %}
+<p class="lede">The app reads Word files (.docx), and Turnitin's plagiarism report as PDF. If the author(s) sent another format, open it in Word or LibreOffice, choose Save as → .docx, and import that. Nothing is sent anywhere: the files are copied into a project folder on this computer.</p>
+<form method="post" enctype="multipart/form-data" class="card">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <p class="help">If the title page came as a separate file, add it in the second box; otherwise leave it empty. Of the supplementary materials the app only checks that they and the references to them match, never their content. For the plagiarism check, add the PDF report from Turnitin (submitted with storing turned off); without it, that check does not apply to this version.</p>
+  <button type="submit">{% if reimport %}Replace version {{ number }}{% else %}Import{% endif %}</button>
+</form>{% endif %}
+{% endblock %}

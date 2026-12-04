@@ -1,0 +1,8 @@
+# Line endings: the Windows start file must keep CRLF, the Mac and Linux ones LF, also in GitHub's "Download ZIP".
+* text=auto
+*.bat     text eol=crlf
+*.sh      text eol=lf
+*.command text eol=lf
+*.docx binary
+*.ico  binary
+*.png  binary

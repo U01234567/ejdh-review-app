@@ -1,0 +1,160 @@
+{% extends "review/screen.html" %}
+{% block page %}Components{% endblock %}
+{% block head %}<h2>Step 3 · Verify and link the components</h2><span class="help">The checks read their own part of the manuscript (abstract, main text, references, …). Put every heading under the right label; the app does a first pass. A part the manuscript lacks: Mark as missing in report.</span>{% endblock %}
+{% block workspace %}
+<div class="linker">
+  <div>
+    <div class="pane-title"><h3>Headings found in the manuscript</h3><button type="button" class="quiet small" id="autofill">Autofill</button></div>
+    <p class="help" style="margin:0 0 8px">Open a main heading (▸) to see its subheadings. Drag a heading onto a label on the right; its subheadings come along, and the order of the document is kept.</p>
+    <div class="slot" id="pool" data-slot="" style="border-style:solid;border-color:var(--line);min-height:120px"><ul class="tree" id="pool-tree"></ul><p class="empty" id="pool-empty" hidden>Every heading has a label. Headings that belong to no component (Methods, Discussion, …) go under “main text”.</p></div>
+  </div>
+  <div id="slots">
+    <div class="pane-title"><h3>Components</h3><span class="help" id="slot-summary"></span></div>
+  </div>
+</div>
+<dialog class="popup" id="add-popup">
+  <h2 style="margin:0 0 6px">Add a heading from the document</h2>
+  <p class="help">The app shows every paragraph of the manuscript below, numbered as in the outline. Click the one where <b id="add-for"></b> starts; it becomes a heading you can place. To look at the file itself, open it from the Files panel on the left.</p>
+  <input type="text" id="add-filter" placeholder="Type to filter the paragraphs…" style="max-width:none">
+  <div class="list" id="add-list"></div>
+  <p style="margin:0"><button type="button" class="quiet small" onclick="this.closest('dialog').close()">Close</button></p>
+</dialog>
+{% endblock %}
+{% block foot %}
+<div class="ws-foot">
+  <span class="saved" id="saved"><i></i>{% if found.confirmed %}Confirmed earlier; confirm again after changes{% else %}Not confirmed yet{% endif %}</span>
+  <a class="button quiet" href="/p/{{ id }}/">Back</a>
+  <button type="button" class="now" id="confirm">Confirm the components</button>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var id = "{{ id }}", csrf = window.ejdhCsrf;
+  var tree = {{ tree_json|safe }}, assigned = {{ assigned_json|safe }}, automatic = {{ automatic_json|safe }},
+      absent = {{ absent_json|safe }}, onTitlePage = {{ title_page_json|safe }}, paragraphs = {{ paragraphs_json|safe }};
+  var names = {{ names|safe }};
+  var extra = [];   // headings the reviewer added from the document
+  var state = { slots: {}, pool: [], absent: absent.slice() };  // slot name -> [heading indexes placed there]
+  names.forEach(function (n) { state.slots[n] = (assigned[n] || []).slice(); });
+  // --- the tree model: an item's subtree is every following item with a deeper level ---
+  function items() { return tree.concat(extra).sort(function (a, b) { return a.index - b.index; }); }
+  function subtree(item, all) { var out = [], i = all.indexOf(item) + 1; while (i < all.length && all[i].level > item.level) out.push(all[i++]); return out; }
+  function directChildren(item, all) { var sub = subtree(item, all); if (!sub.length) return []; var lvl = Math.min.apply(null, sub.map(function (x) { return x.level; })); return sub.filter(function (x) { return x.level === lvl; }); }
+  function isTop(item, all) { return !all.slice(0, all.indexOf(item)).some(function (x) { return x.level < item.level; }); }
+  function placed(index) { for (var n in state.slots) if (state.slots[n].indexOf(index) >= 0) return n; return state.pool.indexOf(index) >= 0 ? "pool" : ""; }
+  // --- drawing: a heading shows under its nearest placed ancestor, unless it was placed itself ---
+  function nodeHtml(item, all) {
+    var kids = directChildren(item, all).filter(function (k) { return !placed(k.index); });
+    var li = document.createElement("li"); if (kids.length) li.className = "closed";
+    var row = document.createElement("div"); row.className = "row"; row.draggable = true; row.dataset.index = item.index;
+    row.innerHTML = '<span class="arrow' + (kids.length ? "" : " none") + '">▸</span><span class="meta" style="min-width:26px;text-align:right">' + (item.index + 1) + '</span><span class="text" title="' + esc(item.text) + '">' + esc(item.text) + '</span>' + (kids.length ? '<span class="count">' + kids.length + '</span>' : "");
+    li.appendChild(row);
+    if (kids.length) { var ul = document.createElement("ul"); kids.forEach(function (k) { ul.appendChild(nodeHtml(k, all)); }); li.appendChild(ul); }
+    row.onclick = function () { if (!kids.length) return; li.classList.toggle("closed"); row.querySelector(".arrow").textContent = li.classList.contains("closed") ? "▸" : "▾"; };
+    row.addEventListener("dragstart", function (e) { e.dataTransfer.setData("text/plain", item.index); row.classList.add("dragging"); e.stopPropagation(); });
+    row.addEventListener("dragend", function () { row.classList.remove("dragging"); });
+    return li;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function draw() {
+    var all = items();
+    var pool = document.getElementById("pool-tree"); pool.innerHTML = "";
+    all.filter(function (t) { var p = placed(t.index); return p === "pool" || (!p && isTop(t, all)); }).forEach(function (t) { pool.appendChild(nodeHtml(t, all)); });
+    document.getElementById("pool-empty").hidden = pool.children.length > 0;
+    var slots = document.getElementById("slots"); slots.querySelectorAll(".slot").forEach(function (s) { s.remove(); });
+    names.forEach(function (name) {
+      var slot = document.createElement("div"); slot.className = "slot"; slot.dataset.slot = name;
+      var locked = onTitlePage[name], isAbsent = state.absent.indexOf(name) >= 0, has = state.slots[name].length > 0;
+      slot.classList.toggle("locked", !!locked); slot.classList.toggle("absent", isAbsent && !has); slot.classList.toggle("filled", has);
+      slot.innerHTML = '<div class="slot-head"><b>' + name + '</b>' + (locked ? '<span class="help">on the separate title page</span>' :
+        '<button type="button" class="quiet add-from" data-name="' + name + '">Add from document</button><button type="button" class="quiet missing" data-name="' + name + '">' + (isAbsent ? "✓ Missing in report (undo)" : "Mark as missing in report") + '</button>') + '</div>';
+      if (locked) { slot.innerHTML += '<p class="empty" style="margin:0">Found on the title page, which has no headings to link.</p>'; }
+      else if (has) { var ul = document.createElement("ul"); ul.className = "tree"; state.slots[name].sort(function (a, b) { return a - b; }).forEach(function (ix) { var it = all.find(function (x) { return x.index === ix; }); if (it) ul.appendChild(nodeHtml(it, all)); }); slot.appendChild(ul); }
+      else { slot.innerHTML += '<p class="empty" style="margin:0">' + (isAbsent ? "Missing: the report asks the author(s) to add the " + name + "." : "Empty: drag a heading here or add one from the document. Left empty, the checks that read it skip it and the report says nothing; if the manuscript lacks it, Mark as missing in report.") + '</p>'; }
+      if (!locked) {
+        slot.addEventListener("dragover", function (e) { e.preventDefault(); slot.classList.add("over"); });
+        slot.addEventListener("dragleave", function () { slot.classList.remove("over"); });
+        slot.addEventListener("drop", function (e) { e.preventDefault(); slot.classList.remove("over"); move(parseInt(e.dataTransfer.getData("text/plain"), 10), name); });
+      }
+      slots.appendChild(slot);
+    });
+    var pool2 = document.getElementById("pool");
+    pool2.ondragover = function (e) { e.preventDefault(); pool2.classList.add("over"); }; pool2.ondragleave = function () { pool2.classList.remove("over"); };
+    pool2.ondrop = function (e) { e.preventDefault(); pool2.classList.remove("over"); move(parseInt(e.dataTransfer.getData("text/plain"), 10), ""); };
+    var filled = names.filter(function (n) { return state.slots[n].length || onTitlePage[n] || state.absent.indexOf(n) >= 0; }).length;
+    document.getElementById("slot-summary").textContent = filled + " of " + names.length + " settled";
+    document.querySelectorAll(".add-from").forEach(function (b) { b.onclick = function () { openAdd(b.dataset.name); }; });
+    document.querySelectorAll(".missing").forEach(function (b) { b.onclick = function () { markMissing(b.dataset.name); }; });
+  }
+  function move(index, to) {  // a heading moves with the subheadings that follow it; the document order is kept
+    var all = items(), item = all.find(function (x) { return x.index === index; }); if (!item) return;
+    remember();
+    for (var n in state.slots) state.slots[n] = state.slots[n].filter(function (i) { return i !== index; });
+    state.pool = state.pool.filter(function (i) { return i !== index; });
+    if (to) { state.slots[to].push(index); state.absent = state.absent.filter(function (n) { return n !== to; }); }
+    else if (!isTop(item, all)) state.pool.push(index);
+    touched(); draw();
+  }
+  function markMissing(name) {
+    if (state.absent.indexOf(name) >= 0) { remember(); state.absent = state.absent.filter(function (n) { return n !== name; }); touched(); draw(); return; }  // undo
+    if (state.slots[name].length && !confirm("The headings under “" + name + "” go back to the list on the left. Continue?")) return;
+    remember();
+    state.slots[name] = []; if (state.absent.indexOf(name) < 0) state.absent.push(name);
+    touched(); draw();
+  }
+  function openAdd(name) {
+    var dialog = document.getElementById("add-popup"), list = document.getElementById("add-list"), filter = document.getElementById("add-filter");
+    document.getElementById("add-for").textContent = name; filter.value = "";
+    function render() {
+      var q = filter.value.toLowerCase(); list.innerHTML = "";
+      paragraphs.forEach(function (p) {
+        if (q && p[1].toLowerCase().indexOf(q) < 0) return;
+        var d = document.createElement("div"); d.innerHTML = '<span class="n">' + (p[0] + 1) + '</span><span>' + esc(p[1]) + '</span>';
+        d.onclick = function () {
+          if (!items().some(function (x) { return x.index === p[0]; })) extra.push({ index: p[0], text: p[1].slice(0, 80), level: 1, kind: "added" });
+          dialog.close(); move(p[0], name);
+        };
+        list.appendChild(d);
+      });
+    }
+    filter.oninput = render; render(); dialog.showModal();
+  }
+  var past = [], futureStates = [];  // undo and redo over the whole assignment
+  function snapshot() { return JSON.stringify(state); }
+  function touched() { var s = document.getElementById("saved"); s.className = "saved"; s.lastChild.textContent = "Changed, not confirmed yet"; }
+  function remember() { past.push(snapshot()); futureStates = []; }
+  function restore(json) { state = JSON.parse(json); touched(); draw(); }
+  var autofillButton = document.getElementById("autofill");
+  autofillButton.onclick = function () {  // the app's own assignment, placed one heading at a time; asks when there is work to lose
+    var hasWork = names.some(function (n) { return state.slots[n].length; }) || state.absent.length;
+    if (hasWork && !autofillButton.dataset.asked) { autofillButton.dataset.asked = "1"; autofillButton.textContent = "Replace your changes? Click again"; setTimeout(function () { delete autofillButton.dataset.asked; autofillButton.textContent = "Autofill"; }, 4000); return; }
+    delete autofillButton.dataset.asked; autofillButton.textContent = "Autofill";
+    remember();
+    names.forEach(function (n) { state.slots[n] = []; }); state.pool = []; state.absent = []; draw();
+    var moves = []; names.forEach(function (n) { (automatic[n] || []).forEach(function (ix) { moves.push([ix, n]); }); });
+    moves.sort(function (a, b) { return a[0] - b[0]; });
+    var i = 0;
+    (function step() {
+      if (i >= moves.length) { touched(); return; }
+      var m = moves[i++], row = document.querySelector('#pool .row[data-index="' + m[0] + '"]');
+      if (row) row.classList.add("moving");
+      setTimeout(function () { for (var n in state.slots) state.slots[n] = state.slots[n].filter(function (x) { return x !== m[0]; }); state.slots[m[1]].push(m[0]); draw(); step(); }, 180);
+    })();
+  };
+  document.addEventListener("keydown", function (e) {  // Ctrl+S confirms, Ctrl+Z and Ctrl+Y undo and redo
+    var mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); document.getElementById("confirm").click(); }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); if (past.length) { futureStates.push(snapshot()); restore(past.pop()); } }
+    if (mod && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) { e.preventDefault(); if (futureStates.length) { past.push(snapshot()); restore(futureStates.pop()); } }
+  });
+  document.getElementById("confirm").onclick = function () {
+    var s = document.getElementById("saved"); s.className = "saved saving"; s.lastChild.textContent = "Saving…";
+    fetch("/p/" + id + "/components/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify({ assigned: state.slots, absent: state.absent }) })
+      .then(function (r) { return r.json(); }).then(function (a) { if (a.saved) { s.className = "saved done"; s.lastChild.textContent = "Confirmed"; setTimeout(function () { location.href = "/p/" + id + "/run/"; }, 700); } else { s.className = "saved"; s.lastChild.textContent = "Not saved"; } })
+      .catch(function () { s.className = "saved"; s.lastChild.textContent = "Not saved: is the app still running?"; });
+  };
+  draw();
+})();
+</script>
+{% endblock %}

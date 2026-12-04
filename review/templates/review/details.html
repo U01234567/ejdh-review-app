@@ -1,0 +1,64 @@
+{% extends "review/screen.html" %}
+{% block page %}Details{% endblock %}
+{% load readable %}
+{% block head %}<h2>Step 2 · Manuscript details</h2><span class="help">The title goes on the report; the rest is for your own reference. The card on the left follows what you type.</span>{% endblock %}
+{% block workspace %}
+<form method="post" id="details" action="/p/{{ id }}/details/">
+  {% csrf_token %}
+  <fieldset class="group report">
+    <legend>On the review report</legend>
+    <p class="help">The author(s) see these.</p>
+    {% for field in form.on_report %}{% include "review/field.html" %}{% endfor %}
+  </fieldset>
+  <fieldset class="group own">
+    <legend>For your own reference</legend>
+    <p class="help">Only in this app, to find this review back in the overview. The authors also go in the report's file name, which the author(s) see.</p>
+    {% for field in form.own_reference %}{% include "review/field.html" %}{% endfor %}
+  </fieldset>
+  <p class="help">{% if source %}The pills come from {{ source }}: only a suggestion, always check it against the file.{% else %}The file could not be read, so nothing was found automatically.{% endif %}</p>
+  {% if unsaved %}<p class="help">Cancel removes this import from the app and returns to the overview. Your own copy of the file stays where it is.</p>{% endif %}
+</form>
+{% if unsaved %}<form method="post" action="/p/{{ id }}/discard/" id="discard">{% csrf_token %}</form>{% endif %}
+{% endblock %}
+{% block foot %}
+<div class="ws-foot">
+  <span class="saved{% if saved %} done{% endif %}" id="saved"><i></i>{% if saved %}Saved{% else %}Not saved yet{% endif %}</span>
+  {% if unsaved %}<button type="submit" form="discard" class="quiet" id="cancel">Cancel</button>{% else %}<a class="button quiet" href="/p/{{ id }}/">Cancel</a>{% endif %}
+  <button type="submit" form="details" class="quiet" name="then" value="stay">Save</button>
+  <button type="submit" form="details" class="now" name="then" value="next">Save and continue</button>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function () {
+  ["title", "authors"].forEach(function (name) {  // the card on the left follows the title and authors as they are typed
+    var field = document.getElementById("id_" + name), card = document.getElementById("card-" + name);
+    if (field && card) field.addEventListener("input", function () { card.textContent = field.value.trim() || (name === "title" ? "(no title yet)" : "(no authors noted)"); });
+  });
+  document.querySelectorAll("button.use").forEach(function (button) {  // Insert fills an empty field; a filled one asks first
+    button.addEventListener("click", function () {
+      var field = document.getElementById(button.dataset.target);
+      if (field.value.trim() && field.value !== button.dataset.value && !button.dataset.asked) {
+        button.dataset.asked = "yes"; button.textContent = "Replace the text? Click again"; return;
+      }
+      field.value = button.dataset.value; field.dispatchEvent(new Event("input")); delete button.dataset.asked; button.textContent = "Insert"; field.focus();
+    });
+  });
+  var cancel = document.getElementById("cancel");
+  if (cancel) cancel.addEventListener("click", function (event) {
+    if (cancel.dataset.asked) return;
+    event.preventDefault(); cancel.dataset.asked = "yes"; cancel.textContent = "Discard this import? Click again";
+  });
+  var form = document.getElementById("details"), saved = document.getElementById("saved");
+  form.addEventListener("submit", function (e) {  // a visible moment of saving, then the real save
+    if (form.dataset.go) return;
+    e.preventDefault(); var then = e.submitter ? e.submitter.value : "stay";
+    saved.className = "saved saving"; saved.lastChild.textContent = "Saving…";
+    var hidden = document.createElement("input"); hidden.type = "hidden"; hidden.name = "then"; hidden.value = then; form.appendChild(hidden);
+    setTimeout(function () { form.dataset.go = "1"; form.submit(); }, 600);
+  });
+  document.querySelectorAll("#details input, #details textarea, #details select").forEach(function (f) { f.addEventListener("input", function () { saved.className = "saved"; saved.lastChild.textContent = "Not saved yet"; }); });
+  document.addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); form.requestSubmit(document.querySelector('button[form=details][value=stay]')); } });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,3 @@
+# The journal's colours, defined once. The screens and the report both read this file.
+blue = "#0e496b"
+gold = "#d7963e"

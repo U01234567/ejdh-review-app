@@ -1,0 +1,13 @@
+# Manuscripts are confidential: the projects folder is never committed.
+projects/
+# Created by the start script on each computer.
+.venv/
+start_EJDH-Review.log
+# Python
+__pycache__/
+*.pyc
+# Editors and systems
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

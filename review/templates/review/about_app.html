@@ -1,0 +1,24 @@
+{% extends "review/base.html" %}
+{% block title %}About the app{% endblock %}
+{% block content %}
+<h1>About the app</h1>
+<p class="lede">The EJDH Review App helps the editorial assistants of the {{ journal.name }} with the last check of an accepted manuscript before typesetting: it imports the manuscript, checks it against the journal's criteria, and writes a report for the author(s).</p>
+<div class="card">
+  <ul class="plus">
+    <li><b>Version:</b> {{ app_version }}</li>
+    <li><b>Privacy:</b> the app runs on this computer only, and never sends a manuscript anywhere. It goes online for two things only: when it starts, to ask GitHub whether there is a newer version and to install its packages; and during the automated checks, to look up the web addresses, DOIs, references and ORCID iDs in the manuscript, one at a time. The plagiarism check is the one step outside the app: the editorial assistant uploads the manuscript to Turnitin, with storing turned off, and imports Turnitin's report; the app only reads that PDF.</li>
+    <li><b>Developer:</b> Jonas H. de Brouwer, Tilburg University (<a href="https://orcid.org/0009-0002-1510-3339">ORCID 0009-0002-1510-3339</a>)</li>
+    <li><b>Licence:</b> GPL-3.0, free to use, change and share under the same licence</li>
+    <li><b>Journal:</b> <a href="{{ journal.website }}">{{ journal.website }}</a></li>
+  </ul>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">Documentation</h2>
+  <ul class="plus">
+    <li><a href="{{ repository_url }}/blob/HEAD/docs/user-guide.md">User guide</a>: how to use the app, step by step</li>
+    <li><a href="/about/checks/">About the checks</a>: every criterion and how it is checked</li>
+    <li><a href="{{ repository_url }}/blob/HEAD/docs/decisions.md">Decisions</a>: why the app works the way it does</li>
+    <li><a href="{{ repository_url }}">Source code</a> on GitHub</li>
+  </ul>
+</div>
+{% endblock %}
