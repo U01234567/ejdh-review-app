@@ -46,12 +46,15 @@ PLACEHOLDERS = [r"Error! Reference source not found", r"Error! Bookmark not defi
 
 
 def keywords(context, criterion) -> dict:
-    """G17: at least three keywords after 'Keywords:' on the first page."""
-    first = context.manuscript.paragraphs[:15]
-    line = next((p.text for p in first if re.match(r"key\s*words\s*[:.]", p.text, re.I)), None)
-    if line is None:
-        return {"findings": [{"text": "No 'Keywords:' line was found on the first page."}], "notes": []}
-    items = [k.strip(" .") for k in re.split(r"[;,]", re.split(r"[:.]", line, maxsplit=1)[1]) if k.strip(" .")]
+    """G17: at least three keywords, read from the keywords as linked in step 3 ("Keywords: a; b; c", or a heading
+    "Keywords" with the list under it)."""
+    if "keywords" in context.components.get("absent", []):  # decided in step 3; G32 carries it into the report
+        return {"findings": [], "notes": ["Marked as missing in report in step 3: the report asks for the keywords under G32."]}
+    text = context.component_text("keywords").strip()
+    if not text:
+        return {"findings": [{"text": "No keywords were found: no 'Keywords:' line, and no keywords linked in step 3."}], "notes": []}
+    listed = re.sub(r"^\s*key\s*words\s*[:.]?\s*", "", text, flags=re.I)
+    items = [k.strip(" .") for k in re.split(r"[;,\n]", listed) if k.strip(" .")]
     findings = [{"text": f"Only {len(items)} keywords; the guidelines ask for at least three."}] if len(items) < 3 else []
     return {"findings": findings, "notes": [f"{len(items)} keywords.", {"head": ["Keyword"], "rows": [[k] for k in items]}]}
 

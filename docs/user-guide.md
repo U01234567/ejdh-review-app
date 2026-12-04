@@ -61,8 +61,10 @@ AI use, conflict of interest, funding, ethical approval, data availability). On 
 headings of the manuscript as a folded table of contents; on the right the components as labelled
 spaces. **Autofill** places the headings where the app thinks they belong; drag a heading to another
 space to correct it (its subheadings come along, and the order of the document is kept). A space the app
-could not fill gets **Add from document** (pick the paragraph the component starts at) or **Mark as
-missing in report**. The two ways of leaving a space without a heading differ:
+could not fill gets **Add from document** or **Mark as missing in report**. In Add from document, click
+the paragraph the component starts at, or click the first and Shift-click the last of a stretch without
+headings, then **Add**. A statement written on one line ("Funding: none.") is found and
+placed by the app itself, like a heading. The two ways of leaving a space without a heading differ:
 
 - **Mark as missing in report**: the manuscript really lacks this part. The report asks the author(s) to
   add it (under G32, "Every component the manuscript needs is present"). Click again to undo.

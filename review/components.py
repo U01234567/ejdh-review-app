@@ -32,8 +32,10 @@ STATEMENTS = {
 }
 SECTION_NAMES = [word for words in list(COMPONENTS.values()) + list(STATEMENTS.values()) for word in words] + [
     "methods", "method", "materials and methods", "results", "discussion", "conclusion", "conclusions",
-    "supplementary material", "appendix", "corresponding author", "orcid", "consent", "running title"]
+    "supplementary material", "appendix", "orcid", "consent", "running title"]  # not "corresponding author": a note, no heading
 CAPTION = re.compile(r"^(figure|fig\.|table)\s*(\d+)[a-z]?\s*[.:]?\s*(.*)$", re.I)
+ANSWERS = {"na", "n/a", "n.a.", "none", "nil", "not applicable"}  # a short answer under a heading, never a heading itself
+LABEL = re.compile(r"^\s*([A-Za-z][A-Za-z '’/-]{2,60}?)\s*:\s*\S")  # "Funding: none …"
 
 
 @dataclass
@@ -48,13 +50,15 @@ def headings(manuscript: Manuscript) -> list[Heading]:
     """Every heading: Word's own, plus short bold or capitalised lines and known section names.
 
     A heading found by its styling gets its level from how strong its look is (centred capitals first,
-    then bold, then bold italics), so the same look always means the same level.
+    then bold, then bold italics), so the same look always means the same level, and it never outranks
+    Word's own headings: with only Heading 2 in the file, the strongest look is level 2 too.
     """
     word = {p.index: word_level(p.style) for p in manuscript.paragraphs if word_level(p.style)}
     styled = [p for p in manuscript.paragraphs if p.index not in word and looks_like_heading(p)
-              and (p.bold or p.caps or is_known_name(p.text))]
+              and (p.bold or p.caps or is_known_name(p.text)) and p.text.strip().lower() not in ANSWERS]
     looks = sorted({look(p) for p in styled}, reverse=True)
-    level_of = {key: min(3, rank) for rank, key in enumerate(looks, start=1)}
+    top = min(word.values(), default=1)
+    level_of = {key: min(3, rank) + top - 1 for rank, key in enumerate(looks, start=1)}
     found = [Heading(i, manuscript.paragraphs[i].text, level, "word") for i, level in word.items()]
     found += [Heading(p.index, p.text, level_of[look(p)], "styling") for p in styled]
     return sorted(found, key=lambda h: h.index)
@@ -84,23 +88,42 @@ def is_known_name(text: str) -> bool:
 
 
 def tree(manuscript: Manuscript) -> list[dict]:
-    """The headings as the reviewer sees them: every heading, plus the "Keywords:" label line, in order."""
-    items = [dict(vars(h), kind="heading") for h in headings(manuscript)]
-    label = next((p for p in manuscript.paragraphs[:12] if re.match(r"key\s*words\s*:", p.text, re.I)), None)
-    if label is not None and all(i["index"] != label.index for i in items):
-        items.append({"index": label.index, "text": label.text[:60], "level": 1, "source": "label", "kind": "label"})
-    return sorted(items, key=lambda i: i["index"])
+    """The headings as the reviewer sees them, in order, plus every label line that names the keywords or a
+    statement ("Keywords: …", "Funding: …"); a label sits one level under the item above it."""
+    items = sorted((dict(vars(h), kind="heading") for h in headings(manuscript)), key=lambda i: i["index"])
+    for p in manuscript.paragraphs:
+        name = label_of(p.text)
+        if name and all(i["index"] != p.index for i in items):
+            above = [i["level"] for i in items if i["index"] < p.index and i["kind"] == "heading"]
+            items.append({"index": p.index, "text": p.text[:60], "level": (above[-1] if above else 0) + 1,
+                          "source": "label", "kind": "label", "names": name})
+            items.sort(key=lambda i: i["index"])
+    return items
+
+
+def label_of(text: str) -> str:
+    """The component a label line names ("Disclosure about AI use: …" is the AI use statement), or ""."""
+    match = LABEL.match(text)
+    label = f" {match.group(1).lower()} " if match and len(match.group(1).split()) <= 6 else ""
+    candidates = {"keywords": COMPONENTS["keywords"], **STATEMENTS}
+    return next((name for name, words in candidates.items() if label and any(f" {w}" in label for w in words)), "")
 
 
 def autofill(manuscript: Manuscript, items: list[dict]) -> dict[str, list[int]]:
     """Which headings start which component, as the app would assign them: {component: [heading indexes]}.
 
-    A component gets the heading whose words name it. The main text gets every top-level heading between
-    the first page and the references that names no other component (Introduction, Methods, Results, …).
+    A component gets the heading or label line whose words name it. The main text gets every heading between
+    the abstract (or keywords) and the references that names no other component (Introduction, Methods, …),
+    at the highest level found there, whatever its number.
     """
     assigned: dict[str, list[int]] = {}
     taken: set[int] = set()
     for item in items:
+        if item["kind"] == "label":
+            if item["names"] not in assigned:
+                assigned[item["names"]] = [item["index"]]
+                taken.add(item["index"])
+            continue
         clean = re.sub(r"^\d+(\.\d+)*\.?\s*", "", item["text"].rstrip(":").strip().lower())
         for name, words in {**COMPONENTS, **STATEMENTS}.items():
             if name != "title" and name not in assigned and any(clean == w or clean.startswith(w) for w in words):
@@ -109,8 +132,8 @@ def autofill(manuscript: Manuscript, items: list[dict]) -> dict[str, list[int]]:
                 break
     first = min((assigned[n][0] for n in ("abstract", "keywords") if n in assigned), default=-1)
     last = assigned.get("references", [len(manuscript.paragraphs)])[0]
-    body = [i["index"] for i in items if i["level"] == 1 and i["kind"] == "heading" and first < i["index"] < last
-            and i["index"] not in taken]
+    between = [i for i in items if i["kind"] == "heading" and first < i["index"] < last and i["index"] not in taken]
+    body = [i["index"] for i in between if i["level"] == min(i["level"] for i in between)]
     if body:
         assigned["main text"] = sorted(set(assigned.get("main text", []) + body))
     return assigned
@@ -149,7 +172,8 @@ def find(manuscript: Manuscript, title_page: Manuscript | None, links: dict | No
             foreign = [i for i, owner in owned.items() if owner != name and i > start]
             end = min([end] + [i - 1 for i in foreign if i - 1 >= start])
             how = "found automatically" if automatic.get(name) == indexes else "linked by you"
-            entry.update(start=start, end=end, found=True, how=how, heading=manuscript.paragraphs[start].text)
+            entry.update(start=start, end=end, found=True, how=how, heading=manuscript.paragraphs[start].text,
+                         inline=all(h.index != start for h in heads))  # a label line or an added paragraph: it is text
         if name in STATEMENTS and not entry["found"] and name not in absent and title_page is not None:
             entry.update(statement_on_title_page(name, title_page))
         result["components"][name] = entry
@@ -199,15 +223,18 @@ def text_of(manuscript: Manuscript, entry: dict) -> str:
     """The text of a component, heading excluded."""
     if not entry.get("found") or entry["start"] is None:
         return ""
-    start = entry["start"] + (0 if entry["how"] == "first line" or entry.get("heading", "").lower().startswith("key") else 1)
+    start = entry["start"] + (0 if entry["how"] == "first line" or entry.get("inline")
+                              or entry.get("heading", "").lower().startswith("key") else 1)
     return "\n".join(p.text for p in manuscript.paragraphs[start:entry["end"] + 1])
 
 
 def main_text(manuscript: Manuscript, components: dict) -> list[Para]:
-    """The paragraphs of the main text: from its start (or after the keywords) up to the references."""
+    """The paragraphs of the main text: from right after the keywords (or abstract), or from its own start when
+    that comes first, up to the references; text without a heading after the keywords is main text too."""
     comps = components["components"]
-    start = comps["main text"]["start"] if comps["main text"]["found"] else (
-        (comps["keywords"]["end"] or comps["abstract"]["end"] or 0) + 1)
+    after = comps["keywords"]["end"] if comps["keywords"]["end"] is not None else comps["abstract"]["end"]
+    starts = ([comps["main text"]["start"]] if comps["main text"]["found"] else []) + ([after + 1] if after is not None else [])
+    start = min(starts, default=0)
     end = comps["references"]["start"] if comps["references"]["found"] else len(manuscript.paragraphs)
     return [p for p in manuscript.paragraphs[start:end]]
 

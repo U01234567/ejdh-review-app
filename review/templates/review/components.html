@@ -13,11 +13,11 @@
   </div>
 </div>
 <dialog class="popup" id="add-popup">
-  <h2 style="margin:0 0 6px">Add a heading from the document</h2>
-  <p class="help">The app shows every paragraph of the manuscript below, numbered as in the outline. Click the one where <b id="add-for"></b> starts; it becomes a heading you can place. To look at the file itself, open it from the Files panel on the left.</p>
+  <h2 style="margin:0 0 6px">Add from the document</h2>
+  <p class="help">The app shows every paragraph of the manuscript below, numbered as in the outline. Click the one where <b id="add-for"></b> starts; for a stretch without headings, Shift-click the last one too. Then Add. To look at the file itself, open it from the Files panel on the left.</p>
   <input type="text" id="add-filter" placeholder="Type to filter the paragraphs…" style="max-width:none">
   <div class="list" id="add-list"></div>
-  <p style="margin:0"><button type="button" class="quiet small" onclick="this.closest('dialog').close()">Close</button></p>
+  <p style="margin:0"><button type="button" class="now small" id="add-go" disabled>Add</button> <button type="button" class="quiet small" onclick="this.closest('dialog').close()">Close</button></p>
 </dialog>
 {% endblock %}
 {% block foot %}
@@ -36,7 +36,7 @@
   var names = {{ names|safe }};
   var extra = [];   // headings the reviewer added from the document
   var state = { slots: {}, pool: [], absent: absent.slice() };  // slot name -> [heading indexes placed there]
-  names.forEach(function (n) { state.slots[n] = (assigned[n] || []).slice(); });
+  names.forEach(function (n) { state.slots[n] = (assigned[n] || []).slice(); state.slots[n].forEach(added); });  // added earlier: shown again
   // --- the tree model: an item's subtree is every following item with a deeper level ---
   function items() { return tree.concat(extra).sort(function (a, b) { return a.index - b.index; }); }
   function subtree(item, all) { var out = [], i = all.indexOf(item) + 1; while (i < all.length && all[i].level > item.level) out.push(all[i++]); return out; }
@@ -103,21 +103,33 @@
     state.slots[name] = []; if (state.absent.indexOf(name) < 0) state.absent.push(name);
     touched(); draw();
   }
-  function openAdd(name) {
+  function added(index) {  // a paragraph added from the document is text: it never holds the headings after it
+    if (items().some(function (x) { return x.index === index; })) return;
+    var p = paragraphs.find(function (q) { return q[0] === index; });
+    extra.push({ index: index, text: (p ? p[1] : "").slice(0, 80), level: 9, kind: "added" });
+  }
+  function openAdd(name) {  // click a paragraph; Shift-click a second one for the stretch between them; then Add
     var dialog = document.getElementById("add-popup"), list = document.getElementById("add-list"), filter = document.getElementById("add-filter");
-    document.getElementById("add-for").textContent = name; filter.value = "";
+    var go = document.getElementById("add-go"), anchor = null, chosen = [];
+    document.getElementById("add-for").textContent = name; filter.value = ""; go.disabled = true;
+    function mark() {
+      list.querySelectorAll("div").forEach(function (d) { var i = +d.dataset.i; d.classList.toggle("picked", chosen.length > 0 && i >= chosen[0] && i <= chosen[chosen.length - 1]); });
+    }
     function render() {
       var q = filter.value.toLowerCase(); list.innerHTML = "";
       paragraphs.forEach(function (p) {
         if (q && p[1].toLowerCase().indexOf(q) < 0) return;
-        var d = document.createElement("div"); d.innerHTML = '<span class="n">' + (p[0] + 1) + '</span><span>' + esc(p[1]) + '</span>';
-        d.onclick = function () {
-          if (!items().some(function (x) { return x.index === p[0]; })) extra.push({ index: p[0], text: p[1].slice(0, 80), level: 1, kind: "added" });
-          dialog.close(); move(p[0], name);
+        var d = document.createElement("div"); d.dataset.i = p[0]; d.innerHTML = '<span class="n">' + (p[0] + 1) + '</span><span>' + esc(p[1]) + '</span>';
+        d.onclick = function (e) {
+          if (e.shiftKey && anchor !== null && anchor !== p[0]) chosen = [Math.min(anchor, p[0]), Math.max(anchor, p[0])];
+          else { anchor = p[0]; chosen = [p[0]]; }
+          go.disabled = false; mark();
         };
         list.appendChild(d);
       });
+      mark();
     }
+    go.onclick = function () { dialog.close(); chosen.forEach(function (index) { added(index); move(index, name); }); };
     filter.oninput = render; render(); dialog.showModal();
   }
   var past = [], futureStates = [];  // undo and redo over the whole assignment

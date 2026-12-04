@@ -214,3 +214,58 @@ TURNITIN_LINES = [  # passages of manuscript_docx, as Turnitin would print and m
     (2, [("A sentence that is not in the manuscript at all, copied", "missing citation"),
          (" from a source.", None)]),
 ]
+
+
+# --- two other shapes manuscripts come in (invented): the title page inside the manuscript ---------------------------
+
+def inline_title_page_docx(folder: Path, name: str = "inline.docx") -> Path:
+    """The title page in the manuscript, every heading a Heading 2, a statement answered "NA" in capitals,
+    "Keywords:" after the abstract, and a first paragraph of main text without a heading."""
+    document = Document()
+    document.add_paragraph("Wearable sensors and sleep in older adults: a short commentary").runs[0].bold = True
+    document.add_paragraph("Jane A. Doe*")
+    document.add_paragraph("Department of Health, University of Somewhere, Netherlands")
+    document.add_paragraph("* Corresponding author")
+    document.add_paragraph("Email: jane.doe@example.org")
+    for heading_text, text in (("Author Contributions", "JD: Conceptualization, Writing – review & editing"),
+                               ("Conflicts of Interest", "There are no competing interests."),
+                               ("Declaration of AI use", "The author wrote this without AI tools."),
+                               ("Funding Statement", "This commentary had no funding."),
+                               ("Ethical Approval", "NA"), ("Abstract", "Sleep changes with age. This commentary asks what wearables add.")):
+        heading(document, heading_text, 2)
+        document.add_paragraph(text)
+    document.add_paragraph("Keywords: sleep, wearables, ageing, sensors")
+    document.add_paragraph("Word count: 800")
+    document.add_paragraph("Sleep changes with age, and wearables promise to measure it at home.")
+    for heading_text in ("What Wearables Can Measure", "What Comes Next"):
+        heading(document, heading_text, 2)
+        document.add_paragraph("Some text about it, long enough to be a paragraph of the main text.")
+    heading(document, "References", 2)
+    document.add_paragraph("Doe, J. A. (2024). A study of sleep. Journal of Sleep, 1(1), 1–10.")
+    file = folder / name
+    document.save(file)
+    return file
+
+
+def label_statements_docx(folder: Path, name: str = "labels.docx") -> Path:
+    """Bold lines as headings, and every statement on one line: "Funding statement: …"."""
+    document = Document()
+    document.add_paragraph("Bicycle helmets and city cycling: a position paper").runs[0].bold = True
+    document.add_paragraph("Jane A. Doe 1")
+    document.add_paragraph("1 Department of Health, University of Somewhere, Netherlands")
+    for line in ("Author contributions: JD did the conceptualization and the writing – review & editing.",
+                 "Disclosure about AI use: The author wrote this without AI tools.",
+                 "Statement on conflicts of interest: There are no competing interests.",
+                 "Funding: This paper had no funding.",
+                 "Ethics statement: No people or animals took part."):
+        document.add_paragraph(line)
+    for heading_text, text in (("Abstract", "Helmets protect cyclists, but rules about them differ by city."),
+                               ("Keywords", "Cycling, Helmets, Road safety"),
+                               ("Introduction", "More people cycle in cities than ten years ago."),
+                               ("Helmet Rules", "Some cities require helmets, others advise them."), ("Conclusion", "Advise, do not require."),
+                               ("References", "Doe, J. A. (2024). A study of cycling. Journal of Streets, 1(1), 1–10.")):
+        document.add_paragraph(heading_text).runs[0].bold = True
+        document.add_paragraph(text)
+    file = folder / name
+    document.save(file)
+    return file

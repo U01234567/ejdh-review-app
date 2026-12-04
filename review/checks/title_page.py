@@ -177,9 +177,22 @@ def same_person(a: str, b: str) -> float:
 
 
 def contribution_names(statement: str) -> list[str]:
-    """The names that start a contribution ("Peter A Hollis – Conceptualisation …", "Jane Doe: Methodology …")."""
-    pattern = r"(?:^|[.;\n]\s*)([A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){1,4})\s*[–:—-]\s"
+    """The names that start a contribution ("Peter A Hollis – Conceptualisation …", "Jane Doe: Methodology …"),
+    also as initials ("JD: Conceptualisation …", "J.A.D. – Methodology …")."""
+    pattern = r"(?:^|[.;\n]\s*)([A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){1,4}|(?:[A-Z]\.?\s?){2,4})\s*[–:—-]\s"
     return [m.group(1).strip() for m in re.finditer(pattern, statement)]
+
+
+def is_initials(person: str) -> bool:
+    return bool(re.fullmatch(r"(?:[A-Z]\.?\s?){2,4}", person.strip()))
+
+
+def same_author(person: str, author: str) -> bool:
+    """A name or initials in the contributions that stand for this author: "JD" and "JAD" for Jane A. Doe."""
+    if is_initials(person):
+        words = re.sub(r"[^\w\s-]", " ", author).split()
+        return re.sub(r"[^A-Z]", "", person) in {"".join(w[0] for w in words).upper(), (words[0][0] + words[-1][0]).upper()}
+    return same_person(person, author) >= 0.75
 
 
 def statements(context, criterion) -> dict:
@@ -194,7 +207,9 @@ def statements(context, criterion) -> dict:
     if name in context.components.get("absent", []):  # decided in step 3; G32 carries it into the report
         return {"findings": [], "notes": [f"Marked as missing in report in step 3: the report asks for the {name} statement under G32."]}
     if statement:
-        notes.append(f"Found under the heading “{entry.get('heading', '')}”" + (" on the title page." if entry.get("on_title_page") else "."))
+        where = (f"on its own line, starting “{entry.get('heading', '').split(':')[0]}:”" if entry.get("inline")
+                 else f"under the heading “{entry.get('heading', '')}”")
+        notes.append(f"Found {where}" + (" on the title page." if entry.get("on_title_page") else "."))
         notes.append({"text": statement[:4000], "marks": []})
     else:
         everything = (context.source.text + "\n" + context.manuscript.text).split("\n")
@@ -213,8 +228,11 @@ def statements(context, criterion) -> dict:
             best = max(authors_, key=lambda a: same_person(person, a), default="")
             score = same_person(person, best) if best else 0
             exact = best and re.sub(r"[^a-z]", "", person.lower()) == re.sub(r"[^a-z]", "", best.lower())
+            if is_initials(person):  # initials match an author exactly, or not at all
+                best = next((a for a in authors_ if same_author(person, a)), "")
+                exact, score = bool(best), 0
             status = "matched" if exact else "close match" if score >= 0.75 else "not an author"
-            rows.append([person, best if score >= 0.75 else "–", status])
+            rows.append([person, best if status != "not an author" else "–", status])
             marks.append([person, {"matched": "ok", "close match": "near", "not an author": "bad"}[status]])
             if status == "not an author":
                 findings.append({"text": f"“{person}” is named in the author contributions but is not in the author list.",
@@ -222,8 +240,8 @@ def statements(context, criterion) -> dict:
             elif status == "close match":
                 findings.append({"text": f"“{person}” in the author contributions is spelled differently from “{best}” in the author list.",
                                  "group": "Names spelled differently from the author list", "short": f"“{person}” (author list: “{best}”)"})
-        for author in authors_:
-            if not any(same_person(person, author) >= 0.75 for person in named):
+        for author in authors_ if len(authors_) > 1 else []:  # a sole author's statement is all theirs
+            if not any(same_author(person, author) for person in named):
                 findings.append({"text": f"{author} is in the author list but has no contribution.",
                                  "group": "Authors without a contribution", "short": author})
                 rows.append(["–", author, "no contribution"])

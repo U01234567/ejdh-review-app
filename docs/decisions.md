@@ -187,8 +187,14 @@ line here.
   contents on the left, the components as empty spaces on the right, Autofill to place the app's own
   assignment heading by heading, and drag and drop to correct it; subheadings travel with their heading
   and the document order is kept. "Add from document" shows every paragraph of the manuscript, numbered,
-  and lets the reviewer pick the one a component starts at. Turned down: asking for Word's line numbers
-  (they count lines, not paragraphs, and change with the view, so they cannot be matched to the file).
+  and lets the reviewer pick the one a component starts at, or a whole stretch at once (click the first,
+  Shift-click the last). Turned down: asking for Word's line numbers (they count lines, not paragraphs,
+  and change with the view, so they cannot be matched to the file).
+- **The app reads the shapes manuscripts really have** (1.2.0): a statement on one line ("Funding: …")
+  is a component of its own, wherever it stands; a heading found by its look never outranks Word's own
+  headings; a short answer such as "NA" or "None", or the note "* Corresponding author", is never a
+  heading; the main text gets every remaining heading between the keywords and the references at the
+  highest level found there, and text without a heading right after the keywords is main text too.
 - **Changing the components after the checks ran makes the results outdated,** and the app says so on
   the run, checks and report screens: the findings belong to the old components. Nothing is deleted:
   dismissals are kept by finding, and the points the reviewer wrote are kept by criterion, so running

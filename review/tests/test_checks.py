@@ -8,7 +8,7 @@ from django.test import SimpleTestCase
 from review import checks, components
 from review.lookup import Lookup
 from review.manuscript import Manuscript
-from review.tests.fixtures import manuscript_docx, title_page_docx
+from review.tests.fixtures import inline_title_page_docx, label_statements_docx, manuscript_docx, title_page_docx
 
 
 def fake_fetch(url: str, headers: dict, timeout: float) -> dict:
@@ -383,3 +383,40 @@ class PlainWordsTests(SimpleTestCase):
         from review.checks.title_page import STAND_INS
         self.assertEqual(title_case_of("Results of the RCT during COVID-19"), "Results of the RCT During COVID-19")
         self.assertTrue(any(re.search(p, "recruited in [City], [Country]") for p in STAND_INS))
+
+
+class ShapesTests(SimpleTestCase):
+    """Two other shapes manuscripts come in: the title page inside the manuscript, and statements on one line."""
+
+    def shape(self, build) -> tuple:
+        with tempfile.TemporaryDirectory() as temp:
+            manuscript = Manuscript(build(Path(temp)))
+        found = components.find(manuscript, None)
+        context = checks.Context(manuscript, None, found, None)
+        texts = {i: [f["text"] for f in checks.run(check, context, {"id": i})["findings"]]
+                 for i, check in (("G10", "statements"), ("G11", "statements"), ("G12", "statements"), ("G13", "statements"),
+                                  ("G14", "statements"), ("G17", "keywords"))}
+        return manuscript, found, context, texts
+
+    def test_the_title_page_inside_the_manuscript(self):
+        manuscript, found, context, texts = self.shape(inline_title_page_docx)
+        at = {p.text: p.index for p in manuscript.paragraphs}
+        self.assertEqual([h for h in found["headings"] if h["text"] in ("NA", "* Corresponding author")], [])  # no headings
+        self.assertEqual(found["automatic"]["main text"], [at["What Wearables Can Measure"], at["What Comes Next"]])  # Heading 2 only
+        self.assertEqual(found["automatic"]["keywords"], [at["Keywords: sleep, wearables, ageing, sensors"]])  # after the abstract
+        self.assertEqual(context.component_text("ethical approval"), "NA")
+        self.assertEqual(texts, {i: [] for i in texts})  # every statement found, "JD" is Jane A. Doe, four keywords
+        main = [p.text for p in components.main_text(manuscript, found)]
+        self.assertIn("Sleep changes with age, and wearables promise to measure it at home.", main)  # no heading, still main text
+
+    def test_statements_on_one_line_and_bold_headings(self):
+        manuscript, found, context, texts = self.shape(label_statements_docx)
+        at = {p.text.split(":")[0]: p.index for p in manuscript.paragraphs}
+        for name, label in (("author contributions", "Author contributions"), ("ai use", "Disclosure about AI use"),
+                            ("conflict of interest", "Statement on conflicts of interest"),
+                            ("funding", "Funding"), ("ethical approval", "Ethics statement")):
+            self.assertEqual(found["automatic"][name], [at[label]], name)
+        self.assertEqual(context.component_text("funding"), "Funding: This paper had no funding.")
+        self.assertEqual(checks.run("statements", context, {"id": "G13"})["notes"][0], "Found on its own line, starting “Funding:”.")
+        self.assertEqual(found["automatic"]["main text"], [at["Introduction"], at["Helmet Rules"], at["Conclusion"]])
+        self.assertEqual(texts, {i: [] for i in texts})  # a sole author, three keywords under a Keywords heading

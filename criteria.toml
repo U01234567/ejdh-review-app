@@ -167,14 +167,14 @@ automated = """
 Shows the whole section, up to the next heading, with the template's roles marked. Matches every name in it to the author list (G08): an author without a contribution, or a name that is not an author, is a finding.
 """
 method = [
-  "Takes the whole author contributions section, from its heading to the next heading (step 3 decides where it is).",
-  "Recognises a name where a contribution starts: two to five words starting with a capital, at the start of a line or after a full stop or semicolon, followed by a dash (–, — or -) or a colon. 'Jane A. Doe: Methodology' and 'Peter A Hollis – Conceptualisation' both work.",
-  "Compares every name with every author in the author line (G08). Exactly the same letters (ignoring dots, spaces and capitals) is 'matched'. Otherwise the app scores how alike they are: mostly the surname, then the given names or their initials; 75% or more is 'spelled differently', less is 'not an author'.",
+  "Takes the whole author contributions section, from its heading to the next heading, or the one line 'Author contributions: …' (step 3 decides where it is).",
+  "Recognises a name where a contribution starts: two to five words starting with a capital, at the start of a line or after a full stop or semicolon, followed by a dash (–, — or -) or a colon. 'Jane A. Doe: Methodology' and 'Peter A Hollis – Conceptualisation' both work. So do initials, two to four capitals with or without dots: 'JD: Conceptualisation', 'J.A.D. – Methodology'.",
+  "Compares every name with every author in the author line (G08). Exactly the same letters (ignoring dots, spaces and capitals) is 'matched'. Otherwise the app scores how alike they are: mostly the surname, then the given names or their initials; 75% or more is 'spelled differently', less is 'not an author'. Initials match an author when they are the first letters of all the author's names ('JAD' for Jane A. Doe) or of the first and last name ('JD'), and nobody otherwise.",
   "Marks the CRediT roles it recognises (16 terms, capitals ignored, and 'conceptuali' also counts 'conceptualisation' and 'conceptualization'). Fewer than two roles is a finding: the journal's template is probably not used.",
-  "An author with no contribution is a finding too.",
+  "An author with no contribution is a finding too, unless the manuscript has one author: then the statement is theirs.",
 ]
 why = """
-Statements were checked at submission, so this stage only needs the section to be there and to name the authors and nobody else. A name the app cannot match (initials, a typo) shows as a finding, which the editorial assistant keeps or dismisses.
+Statements were checked at submission, so this stage only needs the section to be there and to name the authors and nobody else. A name the app cannot match (a typo, initials of nobody in the author line) shows as a finding, which the editorial assistant keeps or dismisses.
 """
 check = "statements"
 reads = ["title page"]
@@ -313,11 +313,11 @@ title = "At least three keywords"
 checked = "automated"
 weight = "required"
 automated = """
-Finds 'Keywords:' on the first page and counts the items after it. If the label is not found, that is reported, never passed silently.
+Reads the keywords as linked in step 3 and counts them. If there are none, that is reported, never passed silently.
 """
 method = [
-  "Looks in the first 15 paragraphs for a line starting with 'Keywords' or 'Key words' followed by a colon or full stop (capitals and spaces before the colon do not matter).",
-  "Splits what follows into keywords at commas and semicolons, and counts them. Fewer than three is a finding.",
+  "Reads the keywords component from step 3: a line 'Keywords: …' (found by the app anywhere before the references), or a heading 'Keywords' with the list under it. Marked as missing in report: no finding here, the report asks for them under G32.",
+  "Leaves out the label 'Keywords' or 'Key words', splits the rest into keywords at commas, semicolons and line breaks, and counts them. Fewer than three is a finding.",
 ]
 why = """
 'Keywords:' is a fixed label, and counting is certain.
