@@ -632,7 +632,7 @@ method = [
   "Finds citations in the sentence: 'Surname (2020)', 'Surname and Other (2020)', 'Surname & Other (2020)', 'Surname et al. (2020)' and 'Surname and colleagues (2020)', also with more years '(2019, 2020)'.",
   "Reads citations in the main text, the abstract, the parts after the reference list, and the tables.",
   "Compares surnames without capitals, apostrophes and accents (Lefèvre = Lefevre). A citation matches a reference with the same year, or the same four digits when the citation leaves out the letter; 2016a never matches 2016b. Particles are allowed for ('Berg' matches 'van der Berg'), and a group author ('Statistics Agency') matches when the citation is part of it.",
-  "Reads the reference list as one reference per paragraph: the authors, the year in brackets, then the rest.",
+  "Reads the reference list as one reference per paragraph: the authors, the year in brackets, then the rest. A date after the year counts as that year: '(2026, May 4)' and '(2025a, May 4)'.",
   "In-text citations without a reference, and references that are never cited, are findings, each in its own group.",
   "The APA 7 rules below are only applied to a citation that matches a reference, each rule in its own group. When two references share a first author and year, the one the citation fits best counts.",
   "Comma: inside brackets, a comma stands between the author and the year. '(Hollis 2023, 2025)' is flagged.",

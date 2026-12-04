@@ -11,7 +11,7 @@ YEAR = r"(?:\d{4}[a-z]?|n\.d\.|in press)"
 PARENTHETICAL = re.compile(r"\(([^()]*?\b" + YEAR + r"[^()]*)\)")
 NARRATIVE = re.compile(r"\b([A-Z][\w'’\-]+(?:,? (?:&|and) [A-Z][\w'’\-]+| et al\.?| and (?:colleagues|co-workers|coworkers))?) \(("
                        + YEAR + r"(?:[,;] ?" + YEAR + r")*)\)")
-ENTRY = re.compile(r"^(?P<authors>.+?)\s*\(\s*(?P<year>" + YEAR + r")\s*\)\.?\s*(?P<rest>.*)$", re.S)
+ENTRY = re.compile(r"^(?P<authors>.+?)\s*\(\s*(?P<year>" + YEAR + r")(?:,[^()]*)?\s*\)\.?\s*(?P<rest>.*)$", re.S)  # (2026, May 4) too
 PARTICLES = ("van", "von", "de", "der", "den", "del", "da", "di", "le", "la", "du", "dos", "das", "ter", "ten")
 
 
@@ -19,6 +19,11 @@ def surname_key(name: str) -> str:
     """Lower-case surname with particles kept ('van der Berg'), spaces and diacritics simplified."""
     name = unicodedata.normalize("NFKD", re.sub(r"[’'`´]", "", name.strip())).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9 ]", "", name.lower()).replace("  ", " ").strip()
+
+
+def cut(text: str, length: int) -> str:
+    """The text, or its first words up to the length with " …", so a shortened list of authors shows it is shortened."""
+    return text if len(text) <= length else text[:length].rsplit(" ", 1)[0].rstrip(",") + " …"
 
 
 def parse_entry(text: str) -> dict | None:
@@ -128,9 +133,9 @@ def citations(context, criterion) -> dict:
     for entry in entries:
         if not times[id(entry)]:
             uncited += 1
-            findings.append({"text": f"The reference “{entry['authors'][:50]} ({entry['year']})” is in the reference list but not cited in the text.",
+            findings.append({"text": f"The reference “{cut(entry['authors'], 50)} ({entry['year']})” is in the reference list but not cited in the text.",
                              "group": "References in the reference list that are not cited in the text",
-                             "short": f"{entry['authors'][:50]} ({entry['year']})"})
+                             "short": f"{cut(entry['authors'], 50)} ({entry['year']})"})
     for p in read:
         for match in re.finditer(r"\(([^()]*)\)\s*\(([^()]*)\)", p.text):
             if re.search(YEAR, match.group(1) + match.group(2)):
@@ -202,7 +207,7 @@ def doi_format(context, criterion) -> dict:
             problem = "a bare DOI without https://doi.org/"
         else:
             problem = ""
-        label = (parse_entry(text) or {}).get("authors", text[:40])[:40]
+        label = cut((parse_entry(text) or {}).get("authors", text), 40)
         rows.append([label, written, problem or "✓"])
         if problem:
             findings.append({"text": f"DOI {problem}: “{text[:60]}…”", "group": "DOIs not written as https://doi.org/ links",
@@ -246,7 +251,7 @@ def references_lookup(context, criterion) -> dict:
             continue
         doi = DOI.search(p.text)
         title = title_of(entry)
-        label = f"{entry['authors'][:40]} ({entry['year']})"
+        label = f"{cut(entry['authors'], 40)} ({entry['year']})"
         rows.append([label, ""])
         if doi:
             answer = context.lookup.doi(doi.group(0).rstrip(".,;)"))

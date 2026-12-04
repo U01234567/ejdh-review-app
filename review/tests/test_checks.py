@@ -284,6 +284,15 @@ class PlainWordsTests(SimpleTestCase):
                    parse_entry("Evans, S. M., & Lund, G. A. (2016b). Two. Journal, 2, 2.")]
         self.assertEqual(matching_entry(("evans", "2016b", ""), entries)["year"], "2016b")
 
+    def test_a_reference_with_a_full_date_and_a_shortened_author_list(self):
+        from review.checks.references import cut, parse_entry
+        for text, first, year in (("Statistics Agency (2026, May 4). A web page. https://www.example.org", "statistics agency", "2026"),
+                                  ("Evans, S. M., & Lund, G. A. (2025a, May 4). A preprint. https://doi.org/10.5555/x", "evans", "2025a")):
+            entry = parse_entry(text)
+            self.assertEqual((entry["first"], entry["year"], entry["rest"][:2]), (first, year, "A "))
+        self.assertEqual(cut("Evans, S. M., Lund, G. A., Chen, C. L., & Hill, P. Q.", 40), "Evans, S. M., Lund, G. A., Chen, C. L. …")
+        self.assertEqual(cut("Evans, S. M.", 40), "Evans, S. M.")
+
     def test_in_text_citations_written_as_apa_7(self):
         from review.checks.references import apa_slips, parse_entry
         hollis = parse_entry("Hollis, J. A. (2023). One study. Journal, 1, 1.")
