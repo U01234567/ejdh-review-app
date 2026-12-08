@@ -42,13 +42,19 @@
   function subtree(item, all) { var out = [], i = all.indexOf(item) + 1; while (i < all.length && all[i].level > item.level) out.push(all[i++]); return out; }
   function directChildren(item, all) { var sub = subtree(item, all); if (!sub.length) return []; var lvl = Math.min.apply(null, sub.map(function (x) { return x.level; })); return sub.filter(function (x) { return x.level === lvl; }); }
   function isTop(item, all) { return !all.slice(0, all.indexOf(item)).some(function (x) { return x.level < item.level; }); }
+  function isAdded(index) { return !tree.some(function (t) { return t.index === index; }); }
+  function stretches(list) {  // added paragraphs placed two by two in a slot are one stretch: its first and last paragraph
+    var out = {}, sorted = list.slice().sort(function (a, b) { return a - b; });
+    for (var i = 0; i < sorted.length - 1; i++) if (isAdded(sorted[i]) && isAdded(sorted[i + 1])) { out[sorted[i]] = sorted[i + 1]; i++; }
+    return out;
+  }
   function placed(index) { for (var n in state.slots) if (state.slots[n].indexOf(index) >= 0) return n; return state.pool.indexOf(index) >= 0 ? "pool" : ""; }
   // --- drawing: a heading shows under its nearest placed ancestor, unless it was placed itself ---
-  function nodeHtml(item, all) {
+  function nodeHtml(item, all, label) {
     var kids = directChildren(item, all).filter(function (k) { return !placed(k.index); });
     var li = document.createElement("li"); if (kids.length) li.className = "closed";
     var row = document.createElement("div"); row.className = "row"; row.draggable = true; row.dataset.index = item.index;
-    row.innerHTML = '<span class="arrow' + (kids.length ? "" : " none") + '">▸</span><span class="meta" style="min-width:26px;text-align:right">' + (item.index + 1) + '</span><span class="text" title="' + esc(item.text) + '">' + esc(item.text) + '</span>' + (kids.length ? '<span class="count">' + kids.length + '</span>' : "");
+    row.innerHTML = '<span class="arrow' + (kids.length ? "" : " none") + '">▸</span><span class="meta" style="min-width:26px;text-align:right">' + (item.index + 1) + '</span><span class="text" title="' + esc(label || item.text) + '">' + esc(label || item.text) + '</span>' + (kids.length ? '<span class="count">' + kids.length + '</span>' : "");
     li.appendChild(row);
     if (kids.length) { var ul = document.createElement("ul"); kids.forEach(function (k) { ul.appendChild(nodeHtml(k, all)); }); li.appendChild(ul); }
     row.onclick = function () { if (!kids.length) return; li.classList.toggle("closed"); row.querySelector(".arrow").textContent = li.classList.contains("closed") ? "▸" : "▾"; };
@@ -70,7 +76,14 @@
       slot.innerHTML = '<div class="slot-head"><b>' + name + '</b>' + (locked ? '<span class="help">on the separate title page</span>' :
         '<button type="button" class="quiet add-from" data-name="' + name + '">Add from document</button><button type="button" class="quiet missing" data-name="' + name + '">' + (isAbsent ? "✓ Missing in report (undo)" : "Mark as missing in report") + '</button>') + '</div>';
       if (locked) { slot.innerHTML += '<p class="empty" style="margin:0">Found on the title page, which has no headings to link.</p>'; }
-      else if (has) { var ul = document.createElement("ul"); ul.className = "tree"; state.slots[name].sort(function (a, b) { return a - b; }).forEach(function (ix) { var it = all.find(function (x) { return x.index === ix; }); if (it) ul.appendChild(nodeHtml(it, all)); }); slot.appendChild(ul); }
+      else if (has) {
+        var ul = document.createElement("ul"), pairs = stretches(state.slots[name]), ends = Object.values(pairs); ul.className = "tree";
+        state.slots[name].sort(function (a, b) { return a - b; }).forEach(function (ix) {
+          var it = all.find(function (x) { return x.index === ix; }); if (!it || ends.indexOf(ix) >= 0) return;
+          ul.appendChild(nodeHtml(it, all, pairs[ix] === undefined ? "" : "Paragraphs " + (ix + 1) + "–" + (pairs[ix] + 1) + ": " + it.text));
+        });
+        slot.appendChild(ul);
+      }
       else { slot.innerHTML += '<p class="empty" style="margin:0">' + (isAbsent ? "Missing: the report asks the author(s) to add the " + name + "." : "Empty: drag a heading here or add one from the document. Left empty, the checks that read it skip it and the report says nothing; if the manuscript lacks it, Mark as missing in report.") + '</p>'; }
       if (!locked) {
         slot.addEventListener("dragover", function (e) { e.preventDefault(); slot.classList.add("over"); });
@@ -89,11 +102,12 @@
   }
   function move(index, to) {  // a heading moves with the subheadings that follow it; the document order is kept
     var all = items(), item = all.find(function (x) { return x.index === index; }); if (!item) return;
+    var from = state.slots[placed(index)], moving = [index].concat(from && stretches(from)[index] !== undefined ? [stretches(from)[index]] : []);
     remember();
-    for (var n in state.slots) state.slots[n] = state.slots[n].filter(function (i) { return i !== index; });
-    state.pool = state.pool.filter(function (i) { return i !== index; });
-    if (to) { state.slots[to].push(index); state.absent = state.absent.filter(function (n) { return n !== to; }); }
-    else if (!isTop(item, all)) state.pool.push(index);
+    for (var n in state.slots) state.slots[n] = state.slots[n].filter(function (i) { return moving.indexOf(i) < 0; });
+    state.pool = state.pool.filter(function (i) { return moving.indexOf(i) < 0; });
+    if (to) { moving.forEach(function (i) { state.slots[to].push(i); }); state.absent = state.absent.filter(function (n) { return n !== to; }); }
+    else if (!isTop(item, all) && !isAdded(index)) state.pool.push(index);  // an added paragraph dragged back is gone
     touched(); draw();
   }
   function markMissing(name) {

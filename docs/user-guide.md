@@ -63,8 +63,8 @@ spaces. **Autofill** places the headings where the app thinks they belong; drag 
 space to correct it (its subheadings come along, and the order of the document is kept). A space the app
 could not fill gets **Add from document** or **Mark as missing in report**. In Add from document, click
 the paragraph the component starts at, or click the first and Shift-click the last of a stretch without
-headings, then **Add**. A statement written on one line ("Funding: none.") is found and
-placed by the app itself, like a heading. The two ways of leaving a space without a heading differ:
+headings, then **Add**; the stretch shows as one line, "Paragraphs 24–30: …", and moves as one. A
+statement written on one line ("Funding: none.") is found and placed by the app itself, like a heading. The two ways of leaving a space without a heading differ:
 
 - **Mark as missing in report**: the manuscript really lacks this part. The report asks the author(s) to
   add it (under G32, "Every component the manuscript needs is present"). Click again to undo.
