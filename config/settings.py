@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-APP_VERSION: str = "1.2.1"  # bump on every release; scripts/start.py compares it with GitHub
+APP_VERSION: str = "1.2.2"  # bump on every release; scripts/start.py compares it with GitHub
 REPOSITORY_URL: str = "https://github.com/U01234567/ejdh-review-app"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
