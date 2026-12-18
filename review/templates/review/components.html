@@ -95,6 +95,7 @@
           row(run[run.length - 1]);
         });
         slot.appendChild(ul);
+        if (name === "main text") slot.insertAdjacentHTML("beforeend", mainTextNotes(all));
       }
       else { slot.innerHTML += '<p class="empty" style="margin:0">' + (isAbsent ? "Missing: the report asks the author(s) to add the " + name + "." : "Empty: drag a heading here or add one from the document. Left empty, the checks that read it skip it and the report says nothing; if the manuscript lacks it, Mark as missing in report.") + '</p>'; }
       if (!locked) {
@@ -111,6 +112,21 @@
     document.getElementById("slot-summary").textContent = filled + " of " + names.length + " settled";
     document.querySelectorAll(".add-from").forEach(function (b) { b.onclick = function () { openAdd(b.dataset.name); }; });
     document.querySelectorAll(".missing").forEach(function (b) { b.onclick = function () { markMissing(b.dataset.name); }; });
+  }
+  function mainTextNotes(all) {  // what the checks read as main text, and other components linked between its parts
+    var list = state.slots["main text"], first = Math.min.apply(null, list), last = Math.max.apply(null, list),
+        refs = state.slots.references.length ? Math.min.apply(null, state.slots.references) : null, notes = [];
+    if (refs !== null && refs < first) return '<p class="notice" style="margin:6px 0 0">The references come before the main text: check the links.</p>';
+    names.forEach(function (n) {  // captions may stand between the paragraphs
+      if (["main text", "references", "figure captions", "table captions"].indexOf(n) >= 0) return;
+      stretches(state.slots[n]).forEach(function (run) {  // one note per run
+        var it = all.find(function (x) { return x.index === run[0]; });
+        if (run[0] > first && run[0] < last) notes.push([run[0], "“" + esc(it ? it.text : "") + "” (paragraph " + (run[0] + 1) + "), linked to “" + n + "”, lies inside the main text: check the link."]);
+      });
+    });
+    return '<p class="help" style="margin:6px 0 0">The checks read paragraph ' + (first + 1) + (refs === null ? " to the end of the manuscript" : " up to the references (paragraph " + (refs + 1) + ")") +
+      " as main text, including anything not listed here and text without a heading right after the keywords.</p>" +
+      notes.sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return '<p class="notice" style="margin:6px 0 0">' + x[1] + "</p>"; }).join("");
   }
   function move(index, to) {  // a heading moves with the subheadings that follow it; the document order is kept
     var all = items(), item = all.find(function (x) { return x.index === index; }); if (!item) return;

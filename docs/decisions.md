@@ -195,6 +195,12 @@ line here.
   headings; a short answer such as "NA" or "None", or the note "* Corresponding author", is never a
   heading; the main text gets every remaining heading between the keywords and the references at the
   highest level found there, and text without a heading right after the keywords is main text too.
+- **Step 3 says where the main text runs** (1.3.0): the checks read everything from the main text's
+  first paragraph (or from right after the keywords) up to the references, listed or not, so a gap in the
+  list changes nothing and gets no warning. A component linked between two parts of the main text gets a
+  gold note, as that is often a wrong link; statements between the last part and the references, and
+  captions, are usual and get none. The note never stops Confirm. The page works it out itself on every
+  change, without asking the server.
 - **Changing the components after the checks ran makes the results outdated,** and the app says so on
   the run, checks and report screens: the findings belong to the old components. Nothing is deleted:
   dismissals are kept by finding, and the points the reviewer wrote are kept by criterion, so running
