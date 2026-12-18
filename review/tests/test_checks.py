@@ -336,6 +336,11 @@ class PlainWordsTests(SimpleTestCase):
         self.assertEqual([f["group"][:31] for f in found], ["Author lists shortened with “…”", "Out of alphabetical order",
                                                             "Titles in Title Case (APA 7 use"])
         self.assertTrue(found[2]["short"].endswith(" …”"))  # cut between words, never inside one
+        accented = f"{nineteen[:-len('AuthorS, J.')]}Åberg, Å."  # 19 authors, the last of them with an accented initial
+        entries = [f"{accented}, {mark} Smith, B. (2026). Study {n}. Journal, 1, 1." for n, mark in enumerate(("...", ". . .", "…"))]
+        self.assertEqual(reference_format(SimpleNamespace(references=[SimpleNamespace(text=e, styled=[]) for e in entries]), {})["findings"], [])
+        found = reference_format(SimpleNamespace(references=[SimpleNamespace(text="Åberg, Å., Øst, Ø. (2026). Study. Journal, 1, 1.", styled=[])]), {})["findings"]
+        self.assertEqual([f["group"][:28] for f in found], ["No '&' before the last autho"])  # two authors, both with an accented initial
         same = [f"Statistics Agency. ({year}). A page about a survey. https://www.example.org"
                 for year in ("2026, May 4", "2025", "2025", "in press")]
         found = reference_format(SimpleNamespace(references=[SimpleNamespace(text=e, styled=[]) for e in same]), {})["findings"]

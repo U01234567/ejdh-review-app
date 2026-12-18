@@ -34,7 +34,7 @@ def parse_entry(text: str) -> dict | None:
     authors = match.group("authors").strip().rstrip(",")
     first = re.split(r",|\s&\s|\sand\s", authors)[0].strip()
     first = first if first.lower().split()[0] not in PARTICLES or " " in first else first
-    count = len(re.findall(r",\s*[A-Z]\.", authors)) or len(re.findall(r"\s&\s|\sand\s", authors)) + 1
+    count = len(re.findall(r",\s*[^\W\d_]\.", authors)) or len(re.findall(r"\s&\s|\sand\s", authors)) + 1
     return {"first": surname_key(first), "surname": first.rstrip("."), "authors": authors, "year": match.group("year"),
             "year_plain": match.group("year")[:4], "rest": match.group("rest").strip(), "count": count,
             "group": "," not in authors}
@@ -166,7 +166,7 @@ def citations(context, criterion) -> dict:
 
 def reference_format(context, criterion) -> dict:
     """G21: the structural slips in APA 7 — missing parts, entries run together, order, '&' before the last author,
-    an author list shortened with '…', titles in Title Case."""
+    an author list shortened with an ellipsis, titles in Title Case."""
     findings = []
     previous, before = "", None
 
@@ -181,11 +181,11 @@ def reference_format(context, criterion) -> dict:
             flag("Title or source missing", f"Title or source missing: “{p.text[:70]}…”", f"“{p.text[:70]}…”")
         if len(re.findall(r"\(\d{4}[a-z]?\)\.", p.text)) > 1:
             flag("Two references that seem to run together", f"Two references seem to run together: “{p.text[:70]}…”", f"“{p.text[:70]}…”")
-        listed = re.split(r"\.\.\.|…", entry["authors"])  # before and after an ellipsis
+        listed = re.split(r"\.\s?\.\s?\.|…", entry["authors"])  # before and after an ellipsis: "...", ". . ." (APA's own) or "…"
         if len(listed) == 1 and entry["count"] > 1 and not entry["group"] and "&" not in entry["authors"]:
             flag("No '&' before the last author", f"No '&' before the last author: “{cut(entry['authors'], 70)}”", f"“{cut(entry['authors'], 70)}”")
-        if len(listed) > 1 and (len(re.findall(r",\s*[A-Z]\.", listed[0])) != 19 or "&" in listed[1]):
-            flag("Author lists shortened with “…” (APA 7 names all authors up to 20; with 21 or more, the first 19, “…” and the "
+        if len(listed) > 1 and (len(re.findall(r",\s*[^\W\d_]\.", listed[0])) != 19 or "&" in listed[1]):  # "Åberg, Å." counts too
+            flag("Author lists shortened with “…” (APA 7 names all authors up to 20; with 21 or more, the first 19, “. . .” and the "
                  "last author, without “&”)", f"Author list shortened with “…”: “{cut(entry['authors'], 70)}”",
                  f"“{cut(entry['authors'], 70)}”")
         if previous and entry["first"] < previous and previous[:3] != entry["first"][:3]:
