@@ -103,18 +103,22 @@ available next to it).
 
 ### 5. Go through the checks
 
-From here on the left panel shows the **Checks**: the areas, each opening (▸) to its criteria, with a
-dot per check (purple: the app, orange-red: you, split: both; filled when done; a number is the points
-for the author(s)). The manuscript card and the progress panel fold to one line to make room; the
-+ button opens them again.
+From here on the left panel shows the **Checks**: the areas, each opening (▸) to its criteria, with a dot
+per check (purple: the app, orange-red: you, split: both; filled once you are done with it; a number is
+the points for the author(s)). The manuscript card and the progress panel fold to one line to make room;
+the + button opens them again.
 
 The workspace shows one check at a time: its number ("Submission guideline #07" or "Additional check
-#01"), who checks it (auto, you), required or optional, a line that says whether anything is still
-needed from you, a short description per role, then **Possible problems found by the app** (purple)
-and **Your check** (orange-red). The row of circles at the top is every check: a number, a ✓ when done,
-red when there are points for the author(s), orange-red when your answer is still missing, gold for the
-one on screen; click a circle, use Previous and Next (also at the bottom of each check), the arrow keys,
-or the tree. The (i) opens the full description of the check in a new tab, with the check highlighted.
+#01"), who checks it (auto, you), required or optional, a line that says whether anything is still needed
+from you, a short description per role, then **Possible problems found by the app** (purple) and **Your
+check** (orange-red). The row of circles at the top is every check: a number, or a ✓ once you are done
+with it, red when there are points for the author(s), orange-red when your answer is still missing, gold
+for the one on screen; click a circle, use Previous and Next (also at the bottom of each check), the
+arrow keys, or the tree. You are done with a check once you answer it or, when there is nothing to
+answer, once you move on from it (Next, Previous, a circle, the arrow keys or the tree; leaving the page
+does not count). The app remembers that, also when you run the checks again, unless the run finds
+something new there; the page opens at the first check you are not done with. The (i) opens the full
+description of the check in a new tab, with the check highlighted.
 
 - **Possible problems found by the app** lists its findings, grouped by kind under a heading with a
   count ("In-text citations that are not in the reference list", "References in the reference list that

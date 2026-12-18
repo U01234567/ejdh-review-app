@@ -7,7 +7,7 @@
 {% else %}
   <div class="nav-slides"><button type="button" class="pill" id="prev">‹ Previous</button><span class="pos" id="pos"></span><button type="button" class="pill now" id="next">Next ›</button></div>
   <h2 id="slide-area" style="font-size:15px;color:var(--muted);font-weight:600"></h2>
-  <div class="strip" id="strip">{% for e in slides %}<a href="#{{ e.criterion.id }}" class="dot{% if e.done %} done{% endif %}{% if e.points %} bad{% endif %}{% if e.needs_you %} you{% endif %}" data-cid="{{ e.criterion.id }}" title="{{ e.criterion.id }} · {{ e.criterion.title }}">{% if e.done and not e.points %}✓{% else %}{{ e.number }}{% endif %}</a>{% endfor %}</div>
+  <div class="strip" id="strip">{% for e in slides %}<a href="#{{ e.criterion.id }}" class="dot{% if e.done %} done{% endif %}{% if e.points %} bad{% endif %}{% if e.needs_you %} you{% endif %}" data-cid="{{ e.criterion.id }}" data-n="{{ e.number }}" title="{{ e.criterion.id }} · {{ e.criterion.title }}">{% if e.done %}✓{% else %}{{ e.number }}{% endif %}</a>{% endfor %}</div>
 {% endif %}
 {% endblock %}
 {% block workspace %}
@@ -49,7 +49,7 @@
     </div>
     <h3 class="title">{{ e.criterion.title }}</h3>
     {% if not e.applies %}<p class="notice" style="margin:0 0 10px">No plagiarism report imported for this version</p>{% else %}
-    <p class="state-line {% if e.needs_you %}you{% elif e.done %}done{% else %}robot{% endif %}">{% if e.needs_you %}<svg width="14" height="14"><use href="#i-person"/></svg> Your check is still needed below.{% elif e.criterion.checked == "automated" and e.findings %}<svg width="14" height="14"><use href="#i-robot"/></svg> Automated only: look at the findings and dismiss what is not a problem; nothing else to do.{% elif e.criterion.checked == "automated" %}<svg width="14" height="14"><use href="#i-robot"/></svg> Automated only, nothing found: nothing to do here.{% else %}✓ Done.{% endif %}</p>{% endif %}
+    <p class="state-line {% if e.needs_you or e.new %}you{% elif e.manual_done %}done{% else %}robot{% endif %}">{% if e.needs_you %}<svg width="14" height="14"><use href="#i-person"/></svg> Your check is still needed below.{% elif e.new %}Found by the app since you were last here: see the findings below.{% elif e.criterion.checked == "automated" and e.findings %}<svg width="14" height="14"><use href="#i-robot"/></svg> Automated only: look at the findings and dismiss what is not a problem; nothing else to do.{% elif e.criterion.checked == "automated" %}<svg width="14" height="14"><use href="#i-robot"/></svg> Automated only, nothing found: nothing to do here.{% else %}✓ Done.{% endif %}</p>{% endif %}
     <table class="roles">
       {% if e.criterion.automated %}<tr><th><span class="who robot"><svg><use href="#i-robot"/></svg>auto</span></th><td>{{ e.criterion.automated }}</td></tr>{% endif %}
       {% if e.criterion.manual %}<tr><th><span class="who person"><svg><use href="#i-person"/></svg>you</span></th><td>{{ e.criterion.manual }}</td></tr>{% endif %}
@@ -120,9 +120,14 @@
 (function () {
   var id = "{{ id }}", csrf = window.ejdhCsrf;
   // --- the slides: one check at a time, in the order of the report; the tree on the left follows ---
-  var slides = [].slice.call(document.querySelectorAll(".slide")), current = 0;
+  var slides = [].slice.call(document.querySelectorAll(".slide")), current = 0, opened = false, seen = {{ seen_json|safe }};
+  function markSeen(slide) {  // done with it, with the findings it has now; a new one after a run opens it again
+    seen[slide.dataset.criterion] = [].map.call(slide.querySelectorAll(".findings li[data-key]"), function (li) { return li.dataset.key; });
+  }
   function show(i, push) {
-    current = Math.max(0, Math.min(slides.length - 1, i));
+    var to = Math.max(0, Math.min(slides.length - 1, i));
+    if (opened && to !== current) { markSeen(slides[current]); save(true); }  // moving on from a check: saved at once
+    current = to; opened = true;
     slides.forEach(function (s, j) { s.classList.toggle("current", j === current); });
     var s = slides[current];
     document.getElementById("pos").textContent = (current + 1) + " / " + slides.length;
@@ -152,7 +157,8 @@
   });
   document.querySelectorAll("#checks-tree .crit-row").forEach(function (r) { r.addEventListener("click", function (e) { e.preventDefault(); show(slides.findIndex(function (s) { return s.dataset.criterion === r.dataset.cid; })); }); });
   var start = slides.findIndex(function (s) { return "#" + s.dataset.criterion === location.hash; });
-  show(start >= 0 ? start : 0, false);
+  if (start < 0) start = slides.findIndex(function (s) { return !document.querySelector('#strip .dot.done[data-cid="' + s.dataset.criterion + '"]'); });
+  show(start >= 0 ? start : 0, false);  // where you were, else the first check you are not done with
   window.addEventListener("hashchange", function () { var i = slides.findIndex(function (s) { return "#" + s.dataset.criterion === location.hash; }); if (i >= 0) show(i, false); });
   // --- the reviewer's input: collected from the page, saved a moment after every change ---
   function state() {
@@ -171,7 +177,7 @@
   function save(now) {
     clearTimeout(timer); setSaved("saving", "Saving…");
     timer = setTimeout(function () {
-      fetch("/p/" + id + "/save/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(state()) })
+      fetch("/p/" + id + "/save/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(Object.assign(state(), { seen: seen })) })
         .then(function (r) { return r.json(); }).then(function (a) { setSaved(a.saved ? "done" : "", a.saved ? "Saved " + a.when.slice(11) : "Not saved"); if (a.areas) refresh(a); })
         .catch(function () { setSaved("", "Not saved: is the app still running?"); });
     }, now ? 300 : 2000);
@@ -188,9 +194,9 @@
         var d = row.querySelector(".cdot"); d.classList.toggle("done", c.done); d.classList.toggle("half", !c.done && c.automated_done);
         var cnt = row.querySelector(".count"); cnt.textContent = c.points ? c.points : c.done ? "✓" : ""; cnt.classList.toggle("bad", c.points > 0);
         var dot = document.querySelector('#strip .dot[data-cid="' + c.id + '"]');
-        if (dot) { dot.classList.toggle("done", c.done); dot.classList.toggle("bad", c.points > 0); dot.textContent = (c.done && !c.points) ? "✓" : dot.dataset.n || dot.textContent;
+        if (dot) { dot.classList.toggle("done", c.done); dot.classList.toggle("bad", c.points > 0); dot.textContent = c.done ? "✓" : dot.dataset.n;
           var slide = document.getElementById(c.id), state = slide && slide.querySelector(".state-line");
-          if (state && slide.querySelector(".manual")) { state.className = "state-line " + (c.done ? "done" : "you"); state.innerHTML = c.done ? "✓ Done." : '<svg width="14" height="14"><use href="#i-person"/></svg> Your check is still needed below.'; } }
+          if (state && slide.querySelector(".manual")) { state.className = "state-line " + (c.manual_done ? "done" : "you"); state.innerHTML = c.manual_done ? "✓ Done." : '<svg width="14" height="14"><use href="#i-person"/></svg> Your check is still needed below.'; } }
       });
     });
   }
@@ -251,6 +257,7 @@
       }
       points.hidden = t.value !== "points";
     }
+    if (t.matches("input[type=radio][name^=outcome]")) markSeen(t.closest(".crit"));  // answered: done with it
     if (t.matches("input, textarea")) changed();
   });
   document.addEventListener("input", function (e) { if (e.target.matches("textarea")) changed(); });

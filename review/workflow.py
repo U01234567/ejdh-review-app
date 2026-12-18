@@ -38,7 +38,7 @@ def load_components(folder: Path, number: int) -> dict:
 
 def load_round(folder: Path, number: int) -> dict:
     data = {"automated": {"started": "", "finished": "", "results": {}}, "dismissed": {}, "kept": [], "manual": {},
-            "previous": {}, "updated": ""}
+            "previous": {}, "seen": {}, "updated": ""}
     data.update(project.read_json(review_file(folder, number)))
     return data
 
@@ -205,20 +205,24 @@ def applies(criterion: dict, data: dict) -> bool:
 
 
 def outcome(criterion: dict, data: dict) -> dict:
-    """What a criterion amounts to in this round: its live findings, reminders, and whether its manual part is done."""
+    """What a criterion amounts to in this round: its live findings, reminders, whether its manual part is done, and
+    whether you are done with it: answered, or moved on from (when there is nothing to answer), with no finding since."""
     if not applies(criterion, data):
         return {"findings": [], "points": [], "reminders": [], "automated_done": True, "manual_done": True, "done": True,
                 "applies": False}
     automated = data["automated"]["results"].get(criterion["id"])
     findings = [f for f in (automated or {}).get("findings", []) if not is_dismissed(f, data)]
     manual = data["manual"].get(criterion["id"], {})
-    manual_done = (criterion["checked"] == "automated" or criterion.get("manual_optional", False)
-                   or manual.get("outcome") in ("ok", "points"))
+    to_answer = criterion["checked"] != "automated" and not criterion.get("manual_optional", False)
+    manual_done = not to_answer or manual.get("outcome") in ("ok", "points")
+    seen = data["seen"].get(criterion["id"])  # the findings there were when you moved on from it
+    new = seen is not None and not {f["key"] for f in (automated or {}).get("findings", [])} <= set(seen)
+    dealt_with = (manual_done if to_answer else seen is not None) and not new
     points = findings + [{"text": p, "key": finding_key(criterion["id"], p), "manual": True} for p in manual.get("points", [])]
     required = criterion["weight"] == "required"
     return {"findings": findings, "points": points if required else [], "reminders": points if not required else [],
             "automated_done": automated is not None or criterion["checked"] == "manual",
-            "manual_done": manual_done, "done": manual_done and (automated is not None or criterion["checked"] == "manual"),
+            "manual_done": manual_done, "done": dealt_with and (automated is not None or criterion["checked"] == "manual"), "new": new,
             "applies": True}
 
 

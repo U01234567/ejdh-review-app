@@ -170,6 +170,13 @@ line here.
   a task queue (a package and a second process on every laptop).
 - **Everything the reviewer types is saved a moment after every change**, and Ctrl+S saves at once;
   undo and redo work on the lists and choices, and the browser's own undo works inside a text box.
+- **A ✓ means you are done with a check** (1.5.0), not that the app found nothing: you answered it, or,
+  when there is nothing to answer, you moved on from it (Next, Previous, a circle, the arrow keys, the
+  tree). The round remembers per check which findings were there then (`seen`), so after relinking and
+  running again only a check with a new finding needs you again; the page opens at the first check you
+  are not done with. It is only for finding your way: the status and the report still go by the answers
+  alone. A review from before 1.5.0 has no such record: its automated checks get their ✓ once you go past
+  them. Turned down: a Done button per check (one more click, every time).
 - **The report contains only what the authors need to know:** per area the points to address and the
   reminders, one line for all other areas, and language as general remarks. A dismissed finding is not
   in the report at all: it was not a problem, so the authors have nothing to do with it. Version 2 opens

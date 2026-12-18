@@ -172,7 +172,7 @@ def show(request: HttpRequest, project_id: str) -> HttpResponse:
             entry["needs_you"] = entry["criterion"]["checked"] != "automated" and not entry["manual_done"]
             slides.append(entry)
     context.update({
-        "components": found.get("components", {}), "all_areas": areas, "slides": slides,
+        "components": found.get("components", {}), "all_areas": areas, "slides": slides, "seen_json": json.dumps(data["seen"]),
         "resolved": comparison["resolved"], "old_points": old_points,
         "images": workflow.open_manuscripts(folder_path, number)[0].images if found else [],
         "spellcheck_note": load_review()["report"].get("spellcheck_note", ""),
@@ -296,6 +296,8 @@ def save(request: HttpRequest, project_id: str) -> JsonResponse:
                              for key, e in incoming.get("dismissed", {}).items()}
         data["previous"] = {key: v for key, v in incoming.get("previous", {}).items() if v in ("resolved", "open")}
         data["kept"] = [key for key in incoming.get("kept", []) if isinstance(key, str)]
+        data["seen"] = {cid: [key for key in keys if isinstance(key, str)] for cid, keys in incoming.get("seen", {}).items()
+                        if isinstance(keys, list)}
         workflow.save_round(folder_path, number, data, datetime.now())
     project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
     step, label = workflow.status(folder_path)
@@ -303,6 +305,7 @@ def save(request: HttpRequest, project_id: str) -> JsonResponse:
                          "areas": [{"name": a["name"], "points": a["points"], "reminders": a["reminders"],
                                     "done": a["done"], "started": a["started"],
                                     "criteria": [{"id": c["criterion"]["id"], "done": c["done"], "automated_done": c["automated_done"],
+                                                  "manual_done": c["manual_done"],
                                                   "points": len(c["points"])} for c in a["criteria"]]}
                                    for a in workflow.areas(data)]})
 

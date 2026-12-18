@@ -51,6 +51,26 @@ class WorkflowTests(SimpleTestCase):
             self.assertRedirects(self.client.post(self.url + "run/start/"), self.url + "run/", fetch_redirect_response=False)
         self.assertNotEqual(project.metadata(self.folder)["updated"], "2026-10-23T10:00")
 
+    def test_a_check_is_done_once_dealt_with_and_open_again_when_a_run_finds_something_new(self):
+        by_id = {c["id"]: c for c in workflow.active_criteria()}
+        auto, both = by_id["G09"], by_id["G08"]  # automated only; automated plus Your check
+        data = workflow.load_round(self.folder, 1)
+        data["automated"]["results"] = {"G09": {"findings": []}, "G08": {"findings": [{"text": "One", "key": "G08:one"}]}}
+        data["manual"]["G08"] = {"outcome": "ok", "points": []}
+        self.assertFalse(workflow.outcome(auto, data)["done"])  # it ran, but you have not been past it yet
+        self.assertTrue(workflow.outcome(both, data)["done"])  # answered
+        data["seen"] = {"G09": [], "G08": ["G08:one"]}
+        self.assertTrue(workflow.outcome(auto, data)["done"])
+        data["automated"]["results"]["G08"]["findings"].append({"text": "Two", "key": "G08:two"})  # a run again finds more
+        self.assertFalse(workflow.outcome(both, data)["done"])
+        self.assertTrue(workflow.outcome(both, data)["new"])  # the slide says so
+        self.assertTrue(workflow.outcome(both, data)["manual_done"])  # your answer stays, and so does the status
+
+    def test_save_keeps_the_checks_you_have_been_past(self):
+        self.client.post(self.url + "save/", json.dumps({"seen": {"G09": [], "G08": ["G08:one"], "G10": "not a list"}}),
+                         content_type="application/json")
+        self.assertEqual(workflow.load_round(self.folder, 1)["seen"], {"G09": [], "G08": ["G08:one"]})
+
     def test_components_page_confirms_and_links(self):
         page = self.client.get(self.url + "components/")
         self.assertContains(page, "Headings found in the manuscript")
