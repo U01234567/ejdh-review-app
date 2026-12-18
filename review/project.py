@@ -196,12 +196,6 @@ def status(project: Path) -> tuple[int, str]:
     return step, STEPS[step - 1]
 
 
-def sort_key(project: Path) -> tuple:
-    """Projects with the most progress first, then the most recently updated."""
-    updated = metadata(project).get("updated", "")
-    return (-status(project)[0], -datetime.fromisoformat(updated).timestamp() if updated else 0, project.name)
-
-
 def is_unsaved(project: Path) -> bool:
     """True right after an import: one round and no details saved yet, so cancelling may discard it."""
     return status(project)[0] == 1 and len(rounds(project)) == 1

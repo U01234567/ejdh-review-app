@@ -26,7 +26,7 @@ def overview(request: HttpRequest) -> HttpResponse:
     """The start page: start a new review, or open one from the table of all manuscripts."""
     rows = [{"id": p.name, "metadata": project.metadata(p), "status": workflow.status(p), "rounds": project.rounds(p)}
             for p in project.list_projects(projects_dir())]
-    rows.sort(key=lambda r: (-r["status"][0], -(datetime.fromisoformat(r["metadata"]["updated"]).timestamp()
+    rows.sort(key=lambda r: (r["status"][0], -(datetime.fromisoformat(r["metadata"]["updated"]).timestamp()
                                                  if r["metadata"]["updated"] else 0), r["id"]))
     return render(request, "review/start.html", {"rows": rows})
 
@@ -200,6 +200,7 @@ def link_components(request: HttpRequest, project_id: str) -> HttpResponse:
         links = {name: [int(i) for i in indexes] for name, indexes in incoming.get("assigned", {}).items() if name in names}
         absent = [name for name in incoming.get("absent", []) if name in names]
         workflow.find_components(folder_path, number, links, absent, confirmed=True)
+        project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
         return JsonResponse({"saved": True})
     found = workflow.load_components(folder_path, number) or workflow.find_components(folder_path, number)
     ms = workflow.open_manuscripts(folder_path, number)[0]
@@ -260,6 +261,7 @@ def run_checks(request: HttpRequest, project_id: str) -> HttpResponse:
     if not workflow.load_components(folder_path, number).get("confirmed"):
         return redirect(f"/p/{project_id}/components/")
     workflow.start_checks(folder_path, number, datetime.now())
+    project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
     return redirect(f"/p/{project_id}/run/")
 
 

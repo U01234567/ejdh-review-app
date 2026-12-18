@@ -35,6 +35,16 @@ class ViewTests(SimpleTestCase):
         self.assertEqual(self.client.get("/favicon.ico").status_code, 200)
         self.assertEqual(self.client.get("/favicon.svg").status_code, 200)
 
+    def test_overview_lists_the_earliest_step_first_then_the_most_recent(self):
+        project.save_metadata(project.create(self.projects, date(2026, 10, 20), "aaaa"), {}, datetime(2026, 10, 20, 9, 0))
+        project.save_metadata(project.create(self.projects, date(2026, 10, 20), "bbbb"), {"title": "Details added earlier"},
+                              datetime(2026, 10, 23, 9, 0))
+        project.save_metadata(project.create(self.projects, date(2026, 10, 20), "cccc"), {"title": "Details added later"},
+                              datetime(2026, 10, 24, 9, 0))
+        page = self.client.get("/").content.decode()
+        self.assertLess(page.index("(no title yet)"), page.index("Details added later"))  # step 1 on top
+        self.assertLess(page.index("Details added later"), page.index("Details added earlier"))
+
     def test_import_creates_a_project_and_shows_what_was_found(self):
         file = make_docx(Path(self.temp.name), "m.docx", ("Wearables and wellbeing", "A. Author, B. Author", "Abstract"))
         with file.open("rb") as handle:

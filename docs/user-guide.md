@@ -10,10 +10,11 @@ it does, step by step: Python, updates, packages, the projects folder. It instal
 app's own `.venv` folder. After ten seconds (Ctrl+C cancels) it opens the app in your browser at
 `http://127.0.0.1:8765/`. Leave the terminal window open while you work; closing it stops the app.
 
-The start page is the **Overview**: a button to start a new review, and the table of all manuscripts,
-the furthest along first. The logo and **Overview** always bring you back here. **About** has the full
-list of checks (with, per check, a fold-out that explains how the app checks it, step by step) and
-information about the app.
+The start page is the **Overview**: a button to start a new review, and the table of all manuscripts, the
+earliest step first (a new import on top, an exported report at the bottom), then the most recently
+updated. The logo and **Overview** always bring you back here. **About** has the full list of checks
+(with, per check, a fold-out that explains how the app checks it, step by step) and information about the
+app.
 
 ## The six steps of a review
 

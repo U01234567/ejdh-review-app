@@ -43,6 +43,14 @@ class WorkflowTests(SimpleTestCase):
         return self.client.post(self.url + "components/", json.dumps({"assigned": assigned or {}, "absent": absent or []}),
                                 content_type="application/json")
 
+    def test_linking_the_components_and_starting_the_checks_count_as_an_update(self):
+        self.confirm(self.automatic())
+        self.assertNotEqual(project.metadata(self.folder)["updated"], "2026-10-23T10:00")
+        project.save_metadata(self.folder, project.metadata(self.folder), datetime(2026, 10, 23, 10, 0))
+        with mock.patch("review.workflow.start_checks"):
+            self.assertRedirects(self.client.post(self.url + "run/start/"), self.url + "run/", fetch_redirect_response=False)
+        self.assertNotEqual(project.metadata(self.folder)["updated"], "2026-10-23T10:00")
+
     def test_components_page_confirms_and_links(self):
         page = self.client.get(self.url + "components/")
         self.assertContains(page, "Headings found in the manuscript")

@@ -67,11 +67,6 @@ class ProjectTests(unittest.TestCase):
         project.save_metadata(self.project, {"title": "A study"}, NOW)
         self.assertEqual(project.status(self.project), (2, "Metadata added"))
 
-    def test_sort_key_puts_progress_first_then_recent(self):
-        other = project.create(self.projects, TODAY, "zz01")
-        project.save_metadata(other, {"title": "Done more"}, NOW)
-        self.assertEqual(sorted([self.project, other], key=project.sort_key), [other, self.project])
-
     def test_changed_files_and_restore(self):
         round_ = project.add_round(self.project, docx_like(self.uploads, "a.docx"), None)
         self.assertEqual(project.changed_files(self.project), [])
@@ -85,12 +80,6 @@ class ProjectTests(unittest.TestCase):
         round_ = project.add_round(self.project, docx_like(self.uploads, "a.docx"), None)
         round_.manuscript.unlink()
         self.assertEqual(project.changed_files(self.project), ["materials/manuscript-v1.docx"])
-
-    def test_sort_key_puts_the_most_recent_first_within_a_status(self):
-        older = project.create(self.projects, TODAY, "aaaa")
-        project.save_metadata(older, {"title": "Older"}, NOW)
-        project.save_metadata(self.project, {"title": "Newer"}, datetime(2026, 10, 24, 9, 0))
-        self.assertEqual(sorted([older, self.project], key=project.sort_key), [self.project, older])
 
     def test_only_a_fresh_import_is_unsaved_and_can_be_discarded(self):
         project.add_round(self.project, docx_like(self.uploads, "a.docx"), None)

@@ -160,6 +160,11 @@ line here.
 - **Status is still worked out from the folder:** components confirmed (`components-vN.json`), checks
   run (`review-vN.json` finished), manual tasks done (every manual criterion that applies has an
   outcome), report exported (a file in `reports/` for the round). Nothing is stored twice.
+- **The Overview lists the earliest step first** (1.4.0), then the most recently updated: what still
+  needs work is on top, and a review with its report exported sinks to the bottom. Saving input, linking
+  the components, starting the checks and writing a report all count as an update. The unused
+  `project.sort_key` and its two tests went: the app never called it, and it knew only steps 1 and 2;
+  a view test checks the order the Overview really shows.
 - **The checks run in a background thread** of the one server process, saving each result as it is
   ready, while the page asks every second how far it is. Closing the browser loses nothing. Turned down:
   a task queue (a package and a second process on every laptop).
