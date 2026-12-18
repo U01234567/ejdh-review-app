@@ -15,8 +15,8 @@ from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonRe
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from review import checks, components, criteria, manuscript, project, report, workflow
-from review.forms import ImportForm, MetadataForm, ReimportForm
+from review import checks, components, criteria, manuscript, project, proof, report, workflow
+from review.forms import ImportForm, MetadataForm, ProofForm, ReimportForm, RevisedForm
 from review.settings_files import load_review, projects_dir
 
 NOT_WORD = "This is not a Word document. Open the file in Word or LibreOffice, choose Save as → .docx, and import that."
@@ -48,7 +48,7 @@ def new_review(request: HttpRequest) -> HttpResponse:
 
 def new_round(request: HttpRequest, project_id: str) -> HttpResponse:
     folder_path = project_path(project_id)
-    form = ImportForm(request.POST or None, request.FILES or None)
+    form = RevisedForm(request.POST or None, request.FILES or None)
     context = {"form": form, "heading": f"Import the revised version (version {len(project.rounds(folder_path)) + 1})"}
     if request.method != "POST" or not form.is_valid():
         return render(request, "review/import.html", context)
@@ -57,7 +57,11 @@ def new_round(request: HttpRequest, project_id: str) -> HttpResponse:
         if files is None:
             form.add_error("manuscript", NOT_WORD)
             return render(request, "review/import.html", context)
-        project.add_round(folder_path, *files)
+        round_ = project.add_round(folder_path, *files)
+    if form.cleaned_data["proof_only"]:
+        data = workflow.load_round(folder_path, round_.number)
+        data["proof_only"] = True
+        workflow.save_round(folder_path, round_.number, data, datetime.now())
     project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
     return redirect(f"/p/{project_id}/")
 
@@ -71,7 +75,7 @@ def reimport(request: HttpRequest, project_id: str) -> HttpResponse:
     number = len(project.rounds(folder_path))
     form = ReimportForm(request.POST or None, request.FILES or None)
     context = {"form": form, "heading": f"Import version {number} again", "number": number, "reimport": True,
-               "closed": bool(project.reports(folder_path, number))}
+               "closed": bool(project.reports(folder_path, number) or project.proofs(folder_path, number))}
     if context["closed"] or request.method != "POST" or not form.is_valid():
         return render(request, "review/import.html", context)
     if workflow.is_running(folder_path, number):
@@ -88,7 +92,12 @@ def reimport(request: HttpRequest, project_id: str) -> HttpResponse:
             form.add_error("manuscript", NOT_WORD)
             return render(request, "review/import.html", context)
         project.add_round(folder_path, *files, number=number)
+    proof_only = workflow.load_round(folder_path, number)["proof_only"]
     workflow.forget(folder_path, number)
+    if proof_only:  # the version stays one for the proof only
+        data = workflow.load_round(folder_path, number)
+        data["proof_only"] = True
+        workflow.save_round(folder_path, number, data, datetime.now())
     project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
     return redirect(f"/p/{project_id}/")
 
@@ -102,25 +111,28 @@ def screen(folder_path: Path, request: HttpRequest) -> dict:
     reports = project.reports(folder_path, number)
     running = workflow.is_running(folder_path, number)
     view = request.resolver_match.url_name or "workspace"
-    showing = {"details": 2, "components": 3, "run": 4, "workspace": 5, "export": 6}[view]
+    showing = {"details": 2, "components": 3, "run": 4, "workspace": 5, "export": 6, "proof": 7}[view]
     if view == "workspace" and not data["automated"]["results"]:
         showing = 4 if found.get("confirmed") else (3 if step >= 2 else 2)
     started = {3: bool(found) and not found.get("confirmed"), 4: bool(data["automated"]["started"]) and not data["automated"]["finished"],
-               5: bool(data["manual"]) and step < 5}
-    phases = [("Preparation", (1, 2, 3)), ("Review", (4, 5)), ("Export", (6,))]
-    steps = [{"number": n, "label": name, "done": n <= step, "showing": n == showing, "started": started.get(n, False),
+               5: bool(data["manual"]) and step < 5, 7: bool(data["proof"]) and step < 7}
+    phases = [("Preparation", (1, 2, 3)), ("Review", (4, 5)), ("Export", (6,)), ("Typesetting", (7,))]
+    labels = {5: "Previous points marked", 6: "Review skipped"} if data["proof_only"] else {}
+    steps = [{"number": n, "label": labels.get(n, name), "done": n <= step, "showing": n == showing, "started": started.get(n, False),
               "phase": next(p for p, ns in phases if n in ns)} for n, name in enumerate(project.STEPS, start=1)]
     rounds = project.rounds(folder_path)
     imported = [{"name": file.name, "path": f"materials/{file.name}"}
-                for role in ("manuscript", "title_page", "supplementary", "turnitin") for r in rounds if (file := getattr(r, role))]
+                for role in ("manuscript", "title_page", "supplementary", "turnitin", "proof") for r in rounds
+                if (file := getattr(r, role))]
     files = {"Imported": imported, "Reports": [{"name": r.name, "path": f"reports/{r.name}"}
-                                               for r in project.reports(folder_path)]}
+                                               for r in project.reports(folder_path) + project.proofs(folder_path)]}
     return {"id": folder_path.name, "metadata": project.metadata(folder_path), "step": step, "label": label,
             "steps": steps, "phases": phases, "rounds": rounds, "number": number, "files": files,
             "changed": project.changed_files(folder_path), "reports": reports, "running": running,
+            "closed": bool(reports or project.proofs(folder_path, number)),
             "latest_report": reports[-1].name if reports else "", "showing": showing,
             "automated": data["automated"], "data": data, "confirmed": found.get("confirmed", False),
-            "outdated": workflow.outdated(folder_path, number),
+            "outdated": workflow.outdated(folder_path, number), "proof_only": data["proof_only"],
             "areas": workflow.areas(data) if data["automated"]["results"] else [],
             "minimised": step >= 4 and view in ("workspace", "run"),
             "just_made": request.GET.get("report", ""), "view": view}
@@ -137,6 +149,10 @@ def show(request: HttpRequest, project_id: str) -> HttpResponse:
     old_points = workflow.previous_points(previous)
     for point in old_points:
         point["verdict"] = data["previous"].get(point["key"], "")
+    if data["proof_only"] and data["automated"]["results"]:  # no review: only the previous version's points
+        context.update({"resolved": comparison["resolved"], "old_points": old_points,
+                        "still_there": sum(v == "still there" for v in comparison["status"].values())})
+        return render(request, "review/previous.html", context)
     areas = workflow.areas(data)
     slides = []
     for area in areas:
@@ -238,6 +254,78 @@ def export_view(request: HttpRequest, project_id: str) -> HttpResponse:
                              and not workflow.outcome(c, context["data"])["manual_done"]]  # optional tasks never count
     context["no_plagiarism_report"] = any(not workflow.applies(c, context["data"]) for c in workflow.active_criteria())
     return render(request, "review/export.html", context)
+
+
+def proof_view(request: HttpRequest, project_id: str) -> HttpResponse:
+    """Step 7: the typesetter's proof against the Word file(s) of the version, for the editors and the typesetter."""
+    folder_path = project_path(project_id)
+    context = screen(folder_path, request)
+    number = context["number"]
+    form = ProofForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and context["step"] >= 6 and form.is_valid():
+        upload = form.cleaned_data["proof"]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / Path(upload.name).name
+            with source.open("wb") as handle:
+                for chunk in upload.chunks():
+                    handle.write(chunk)
+            project.add_proof(folder_path, number, source)
+        workflow.check_proof(folder_path, number, projects_dir() / "dois.json", datetime.now())
+        project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
+        return redirect(f"/p/{project_id}/proof/")
+    data = context["data"]["proof"]
+    groups: dict[str, list] = {}
+    for finding in data.get("findings", []):
+        dismissed = workflow.is_dismissed(finding, data)
+        groups.setdefault(finding["group"], []).append(dict(finding, dismissed=dismissed, reason=reason(finding, data) if dismissed else "",
+                                                             by_app=dismissed and finding["key"] not in data["dismissed"]))
+    context.update({"form": form, "proof": data, "groups": groups, "proofs": [p.name for p in reversed(project.proofs(folder_path, number))],
+                    "live": sum(not f["dismissed"] for items in groups.values() for f in items),
+                    "signature": load_review()["journal"]["signature"]})
+    return render(request, "review/proof.html", context)
+
+
+@require_POST
+def proof_save(request: HttpRequest, project_id: str) -> JsonResponse:
+    """Autosave on the proof page: which findings are not a problem, and which the app's marks were restored."""
+    folder_path = project_path(project_id)
+    number = len(project.rounds(folder_path))
+    try:
+        incoming = json.loads(request.body)
+    except ValueError:
+        return JsonResponse({"saved": False}, status=400)
+    with workflow.LOCK:
+        data = workflow.load_round(folder_path, number)
+        data["proof"]["dismissed"] = {key: {"reason": ""} for key in incoming.get("dismissed", []) if isinstance(key, str)}
+        data["proof"]["kept"] = [key for key in incoming.get("kept", []) if isinstance(key, str)]
+        workflow.save_round(folder_path, number, data, datetime.now())
+    project.save_metadata(folder_path, project.metadata(folder_path), datetime.now())
+    return JsonResponse({"saved": True, "when": datetime.now().isoformat(timespec="minutes")})
+
+
+@require_POST
+def proof_report(request: HttpRequest, project_id: str) -> HttpResponse:
+    """The proof with every finding that is still a problem as a comment at its place, saved in reports/."""
+    folder_path = project_path(project_id)
+    number = len(project.rounds(folder_path))
+    data, metadata, now = workflow.load_round(folder_path, number)["proof"], project.metadata(folder_path), datetime.now()
+    if not project.rounds(folder_path)[-1].proof or not data.get("checked") or data.get("failed"):
+        return redirect(f"/p/{project_id}/proof/")
+    live = [f for f in data.get("findings", []) if not workflow.is_dismissed(f, data)]
+    author = metadata["reviewer"] or load_review()["journal"]["signature"]
+    unplaced = "".join(f"\n• {f['text']}" for f in live if not f["boxes"])
+    summary = (f"Proof checked against the Word file(s) of version {number} by {author}, {now.day} {now:%B %Y}: "
+               f"{len(live)} point{'s' if len(live) != 1 else ''}, each highlighted where it is." + unplaced)
+    name = report.file_name(load_review()["journal"]["short_name"], metadata["authors"], number, now)[:-5] + " - proof.pdf"
+    target = folder_path / "reports" / name
+    proof.annotate(project.rounds(folder_path)[number - 1].proof, live, author, summary, target)
+    with workflow.LOCK:
+        data = workflow.load_round(folder_path, number)
+        data["proof"]["commented"] = True
+        workflow.save_round(folder_path, number, data, now)
+    project.record_fingerprint(folder_path, target)
+    project.save_metadata(folder_path, metadata, now)
+    return redirect(f"/p/{project_id}/proof/?report={name}")
 
 
 @require_POST

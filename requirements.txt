@@ -13,3 +13,4 @@ charset-normalizer~=3.5.0
 cryptography~=50.0.0
 cffi~=2.1.0
 pycparser~=3.0.0
+pypdf~=6.17.0   # writes the comments into the typesetter's proof (step 7); needs nothing else

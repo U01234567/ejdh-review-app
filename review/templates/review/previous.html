@@ -1,0 +1,32 @@
+{% extends "review/screen.html" %}
+{% block page %}Points of version {{ number|add:"-1" }}{% endblock %}
+{% block head %}<h2>Step 5 · Points of version {{ number|add:"-1" }}</h2><span class="help">Version {{ number }} is for the proof only: no review and no report for the author(s). Mark what became of the points of the previous version, then hold this version against the typesetter's proof (step 7).</span>{% endblock %}
+{% block workspace %}
+{% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> These results belong to the old components: <a href="/p/{{ id }}/run/">run the checks again</a>.</div>{% endif %}
+{% include "review/old_points.html" %}
+{% if still_there %}<p class="help">{{ still_there }} automated finding{{ still_there|pluralize }} of version {{ number|add:"-1" }} {{ still_there|pluralize:"is,are" }} found again in this version.</p>{% endif %}
+{% if not old_points and not resolved %}<div class="card"><p class="help" style="margin:0">Version {{ number|add:"-1" }} has no points of yours, and none of its automated findings is gone.</p></div>{% endif %}
+{% endblock %}
+{% block foot %}
+<div class="ws-foot">
+  <span class="saved done" id="saved"><i></i>Saved</span>
+  <a class="button quiet" href="/">Save &amp; close</a>
+  <a class="button now" href="/p/{{ id }}/proof/">To the proof</a>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var saved = document.getElementById("saved");
+  document.addEventListener("change", function (e) {  // the verdicts on the previous version's points, saved at once
+    if (!e.target.matches("input[data-prev]")) return;
+    var previous = {};
+    document.querySelectorAll("input[data-prev]:checked").forEach(function (r) { previous[r.dataset.prev] = r.value; });
+    saved.className = "saved saving"; saved.lastChild.textContent = "Saving…";
+    fetch("/p/{{ id }}/save/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": window.ejdhCsrf }, body: JSON.stringify({ previous: previous }) })
+      .then(function (r) { return r.json(); }).then(function (a) { saved.className = "saved done"; saved.lastChild.textContent = "Saved " + a.when.slice(11); })
+      .catch(function () { saved.className = "saved"; saved.lastChild.textContent = "Not saved: is the app still running?"; });
+  });
+})();
+</script>
+{% endblock %}

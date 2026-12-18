@@ -1,0 +1,73 @@
+{% extends "review/screen.html" %}
+{% block page %}Proof{% endblock %}
+{% block head %}<h2>Step 7 · Check the typesetter's proof</h2><span class="help">Holds the typesetter's PDF against the Word file(s) of version {{ number }}: missing or extra text, spaces, italic, bold and superscript, links, pictures and quote marks. For the editors and the typesetter, never the author(s).</span>{% endblock %}
+{% block workspace %}
+{% if request.GET.report %}<div class="notice"><b>Proof with comments saved:</b> reports/{{ request.GET.report }}</div>{% endif %}
+{% if step < 6 %}<div class="notice">{% if proof_only %}First link the components and run the checks of version {{ number }} (steps 3 and 4).{% else %}First export the report of version {{ number }} (step 6), or import the final Word file with <a href="/p/{{ id }}/new-round/">Import revised version</a> and tick "For the proof only".{% endif %}</div>
+{% else %}
+<div class="card" style="margin:0 0 12px">
+  <form method="post" enctype="multipart/form-data" style="margin:0">{% csrf_token %}
+    {{ form.as_p }}
+    <p class="help">Compared with {% for r in rounds %}{% if r.number == number %}{{ r.manuscript.name }}{% if r.title_page %} and {{ r.title_page.name }}{% endif %}{% endif %}{% endfor %}. A corrected proof replaces the earlier one; points you marked "Not a problem" stay marked.</p>
+    <button type="submit">{% if proof.checked %}Import a corrected proof{% else %}Import and compare{% endif %}</button>
+  </form>
+</div>
+{% if proof.checked %}
+<div class="card" style="margin:0 0 12px">
+  <h3 style="margin:0 0 6px">{% if proof.failed %}The proof could not be compared{% else %}{{ live }} point{{ live|pluralize }} for the typesetter{% endif %}</h3>
+  {% for n in proof.notes %}<p class="help" style="margin:0 0 4px">{{ n }}</p>{% endfor %}
+  <ul class="findings" id="proof-findings">
+  {% for group, items in groups.items %}
+    <li class="group-title">{{ group }}<span class="n">{{ items|length }}</span></li>
+    {% for f in items %}<li class="in-group{% if f.dismissed %} dismissed{% endif %}" data-key="{{ f.key }}"{% if f.auto_dismiss %} data-auto="1"{% endif %}><span class="text">{{ f.text }}{% if f.page %} <span class="meta">page {{ f.page }}</span>{% endif %}</span>{% if f.dismissed %}<span class="help">{{ f.reason|default:"not a problem" }}</span><button type="button" class="restore">Restore</button>{% else %}<button type="button" class="dismiss">Not a problem</button>{% endif %}</li>{% endfor %}
+  {% empty %}{% if not proof.failed %}<li><span class="text help">Nothing found: the proof matches the Word file(s).</span></li>{% endif %}
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+<div class="card" style="margin:0">
+  <h3 style="margin:0 0 8px">Proofs with comments</h3>
+  {% if proofs %}<table><tbody>
+  {% for name in proofs %}<tr><td>{{ name }}</td><td style="white-space:nowrap">
+    <form method="post" action="/p/{{ id }}/open/" style="display:inline">{% csrf_token %}<input type="hidden" name="name" value="reports/{{ name }}"><input type="hidden" name="back" value="/p/{{ id }}/proof/"><button type="submit" class="pill">Open</button></form>
+    <form method="post" action="/p/{{ id }}/open/" style="display:inline">{% csrf_token %}<input type="hidden" name="name" value="reports/{{ name }}"><input type="hidden" name="what" value="folder"><input type="hidden" name="back" value="/p/{{ id }}/proof/"><button type="submit" class="pill">Open file location</button></form></td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="help">None yet.</p>{% endif %}
+  <p class="help" style="margin:10px 0 0">Every point that is still a problem becomes a highlighted comment at its place in a copy of the proof, signed {{ metadata.reviewer|default:signature }}; send that file to the typesetter. A new one never overwrites an earlier one.</p>
+</div>
+{% endif %}
+{% endblock %}
+{% block foot %}
+<div class="ws-foot">
+  <span class="saved done" id="saved"><i></i>{% if request.GET.report %}Saved{% else %}{{ proofs|length }} proof{{ proofs|length|pluralize }} with comments{% endif %}</span>
+  <a class="button quiet" href="/">Save &amp; close</a>
+  <form method="post" action="/p/{{ id }}/proof/report/" style="margin:0">{% csrf_token %}<button type="submit" class="now"{% if not proof.checked or proof.failed %} disabled{% endif %}>Generate the proof with comments</button></form>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var list = document.getElementById("proof-findings"), saved = document.getElementById("saved");
+  if (!list) return;
+  function save() {  // "Not a problem" and "Restore", saved at once
+    var dismissed = [], kept = [];
+    list.querySelectorAll("li[data-key]").forEach(function (li) {
+      var off = li.classList.contains("dismissed");
+      if (off && !li.dataset.auto) dismissed.push(li.dataset.key);
+      if (!off && li.dataset.auto) kept.push(li.dataset.key);  // marked by the app, restored by you
+    });
+    saved.className = "saved saving"; saved.lastChild.textContent = "Saving…";
+    fetch("/p/{{ id }}/proof/save/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": window.ejdhCsrf }, body: JSON.stringify({ dismissed: dismissed, kept: kept }) })
+      .then(function (r) { return r.json(); }).then(function (a) { saved.className = "saved done"; saved.lastChild.textContent = "Saved " + a.when.slice(11); })
+      .catch(function () { saved.className = "saved"; saved.lastChild.textContent = "Not saved: is the app still running?"; });
+  }
+  list.addEventListener("click", function (e) {
+    var b = e.target.closest("button.dismiss, button.restore"); if (!b) return;
+    var li = b.closest("li"), off = b.classList.contains("dismiss"), help = li.querySelector(".help");
+    li.classList.toggle("dismissed", off);
+    b.className = off ? "restore" : "dismiss"; b.textContent = off ? "Restore" : "Not a problem";
+    if (help) help.remove();
+    save();
+  });
+})();
+</script>
+{% endblock %}

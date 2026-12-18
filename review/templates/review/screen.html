@@ -31,7 +31,7 @@
       </div>
     </div>
     <div class="card compact{% if minimised %} min{% endif %}" id="card-progress">
-      <div class="panel-head"><h2>Progress</h2><span class="summary" id="progress-summary">{{ step }}/6 · {{ label }}</span><button type="button" class="mini" data-min="card-progress" title="Minimise or show">–</button></div>
+      <div class="panel-head"><h2>Progress</h2><span class="summary" id="progress-summary">{{ step }}/7 · {{ label }}</span><button type="button" class="mini" data-min="card-progress" title="Minimise or show">–</button></div>
       <div class="body">
       <ol class="steps" id="steps">
       {% for s in steps %}
@@ -39,12 +39,13 @@
         <li class="{% if s.done %}done{% endif %}{% if s.showing %} showing{% endif %}{% if s.started %} started{% endif %}">
           <i class="dot"></i><span class="step-label">{{ s.number }} · {{ s.label }}</span>
           <span class="actions">
-          {% if s.number == 1 %}<a class="pill" href="/p/{{ id }}/new-round/">Import revised version</a>{% if reports %}<span class="pill busy" title="A report of version {{ number }} was already exported, so this version is closed. Import the new files as version {{ number|add:1 }} with Import revised version.">Import this version again</span>{% else %}<a class="pill" href="/p/{{ id }}/reimport/" title="Replace the files of version {{ number }}, for instance to add the plagiarism report">Import this version again</a>{% endif %}
+          {% if s.number == 1 %}<a class="pill" href="/p/{{ id }}/new-round/">Import revised version</a>{% if closed %}<span class="pill busy" title="A report or a proof with comments of version {{ number }} exists, so this version is closed. Import the new files as version {{ number|add:1 }} with Import revised version.">Import this version again</span>{% else %}<a class="pill" href="/p/{{ id }}/reimport/" title="Replace the files of version {{ number }}, for instance to add the plagiarism report">Import this version again</a>{% endif %}
           {% elif s.number == 2 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/details/">{% if s.done %}View / edit{% else %}Fill in{% endif %}</a>
           {% elif s.number == 3 %}{% if step >= 2 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/components/">{% if s.done %}Verify / relink{% else %}Verify and link{% endif %}</a>{% endif %}
           {% elif s.number == 4 %}{% if step >= 3 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/run/">{% if running %}Running…{% elif s.done %}Checks{% else %}Run checks{% endif %}</a>{% endif %}
-          {% elif s.number == 5 %}{% if step >= 4 %}<a class="pill{% if s.showing %} now{% elif view == 'run' and step == 4 and not outdated %} now{% endif %}" href="/p/{{ id }}/">Go through checks</a>{% endif %}
-          {% elif s.number == 6 %}{% if step >= 4 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/export/">{% if reports %}Reports{% else %}Generate report{% endif %}</a>{% endif %}
+          {% elif s.number == 5 %}{% if step >= 4 %}<a class="pill{% if s.showing %} now{% elif view == 'run' and step == 4 and not outdated %} now{% endif %}" href="/p/{{ id }}/">{% if proof_only %}Points of version {{ number|add:"-1" }}{% else %}Go through checks{% endif %}</a>{% endif %}
+          {% elif s.number == 6 %}{% if not proof_only and step >= 4 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/export/">{% if reports %}Reports{% else %}Generate report{% endif %}</a>{% endif %}
+          {% elif s.number == 7 %}{% if step >= 6 %}<a class="pill{% if s.showing %} now{% endif %}" href="/p/{{ id }}/proof/">{% if s.done %}View / new proof{% else %}Check the proof{% endif %}</a>{% endif %}
           {% endif %}
           </span>
         </li>

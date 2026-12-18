@@ -11,7 +11,7 @@ from django.test import SimpleTestCase
 from docx import Document
 
 from review import project, report, workflow
-from review.tests.fixtures import TURNITIN_LINES, manuscript_docx, title_page_docx, turnitin_pdf
+from review.tests.fixtures import TURNITIN_LINES, manuscript_docx, proof_docx, proof_pdf, title_page_docx, turnitin_pdf
 
 OFFLINE = {"lookups": {"online": False}}
 
@@ -170,6 +170,90 @@ class WorkflowTests(SimpleTestCase):
         self.assertIn("“XXX” in the manuscript: “Color was also used, and the the trial was approved by XXX”\nstill open", text)
         self.assertIn("7 resolved, 28 still open", text)  # resolved: 1 manual point + 6 title-page findings; open: found again
 
+    def test_step_7_holds_the_proof_against_the_word_file(self):
+        root = Path(self.temp.name)
+        project.add_round(self.folder, proof_docx(root), None, number=1)  # the version as it was accepted
+        workflow.forget(self.folder, 1)
+        self.confirm(self.automatic())
+        workflow.run_checks(self.folder, 1)
+        self.client.post(self.url + "export/complete/")
+        self.client.post(self.url + "report/")
+        self.assertEqual(workflow.status(self.folder), (6, "Report exported"))
+        self.assertContains(self.client.get(self.url + "proof/"), "Import and compare")
+        not_a_pdf = root / "proof.docx"
+        not_a_pdf.write_bytes(b"PK\x03\x04")
+        with not_a_pdf.open("rb") as handle:
+            self.assertContains(self.client.post(self.url + "proof/", {"proof": handle}), "This is not a PDF")
+        with proof_pdf(root).open("rb") as handle:
+            self.assertRedirects(self.client.post(self.url + "proof/", {"proof": handle}), self.url + "proof/")
+        findings = workflow.load_round(self.folder, 1)["proof"]["findings"]
+        live = [f for f in findings if not f.get("auto_dismiss")]
+        self.assertEqual(len(live), 6)  # the six slips of the invented proof (test_proof)
+        page = self.client.get(self.url + "proof/")
+        self.assertContains(page, "6 points for the typesetter")
+        self.assertContains(page, "Close up: “counters (WS Cs) with”")
+        self.assertContains(page, "The proof&#x27;s DOI: 10.1234/jt.2027.001")
+        quote = next(f["key"] for f in live if f["text"].startswith("Quotation"))
+        self.client.post(self.url + "proof/save/", json.dumps({"dismissed": [quote], "kept": []}), content_type="application/json")
+        self.assertContains(self.client.get(self.url + "proof/"), "5 points for the typesetter")
+        self.assertEqual(self.client.post(self.url + "proof/report/").status_code, 302)
+        self.assertEqual(workflow.status(self.folder), (7, "Proof checked"))
+        made = next((self.folder / "reports").glob("EJDH - version 1 - * - proof.pdf"))
+        self.assertContains(self.client.get(self.url + f"proof/?report={made.name}"), "Open file location")
+        self.assertIn("10.1234/jt.2027.001", (self.projects / "dois.json").read_text(encoding="utf-8"))
+        with proof_pdf(root, name="corrected.pdf").open("rb") as handle:  # a corrected proof: step 7 is open again
+            self.client.post(self.url + "proof/", {"proof": handle})
+        self.assertEqual(workflow.status(self.folder)[0], 6)
+
+    def test_a_proof_that_cannot_be_compared_is_never_a_clean_proof(self):
+        self.confirm(self.automatic())
+        workflow.run_checks(self.folder, 1)
+        self.client.post(self.url + "export/complete/")
+        self.client.post(self.url + "report/")
+        with proof_pdf(Path(self.temp.name), [[]], [], "scan.pdf").open("rb") as handle:  # a page without text
+            self.client.post(self.url + "proof/", {"proof": handle})
+        page = self.client.get(self.url + "proof/")
+        self.assertContains(page, "The proof could not be compared")
+        self.assertNotContains(page, "Nothing found")
+        self.assertContains(page, 'class="now" disabled>Generate the proof with comments')
+        self.client.post(self.url + "proof/report/")
+        self.assertEqual(list((self.folder / "reports").glob("*proof.pdf")), [])
+        self.assertEqual(workflow.status(self.folder)[0], 6)
+        # a readable proof next: the failure is gone; a broken DOI register and an unreachable Crossref become notes
+        (self.projects / "dois.json").write_text("not a register", encoding="utf-8")
+        online = {**workflow.load_review(), "lookups": {"online": True}}
+        no_answer = ("", "Crossref could not be reached, so the DOI 10.1234/jt.2027.001 was not checked there.")
+        with mock.patch("review.workflow.load_review", return_value=online), \
+                mock.patch("review.proof.doi_owner", return_value=no_answer), proof_pdf(Path(self.temp.name)).open("rb") as handle:
+            self.client.post(self.url + "proof/", {"proof": handle})
+        page = self.client.get(self.url + "proof/")
+        self.assertNotContains(page, "The proof could not be compared")
+        self.assertContains(page, "The DOI register (dois.json) could not be read")
+        self.assertContains(page, "Crossref could not be reached")
+
+    def test_a_version_for_the_proof_only_has_no_review(self):
+        self.confirm(self.automatic())
+        workflow.run_checks(self.folder, 1)
+        data = workflow.load_round(self.folder, 1)
+        data["manual"] = {"G28": {"outcome": "points", "points": ["Please proofread the Discussion."]}}
+        workflow.save_round(self.folder, 1, data, datetime.now())
+        report.write(self.folder, 1, project.metadata(self.folder), datetime(2026, 10, 23, 11, 0))
+        with manuscript_docx(Path(self.temp.name), "v2.docx").open("rb") as handle:
+            self.client.post(self.url + "new-round/", {"manuscript": handle, "proof_only": "on"})
+        self.assertTrue(workflow.load_round(self.folder, 2)["proof_only"])
+        self.confirm(self.automatic(2))
+        workflow.run_checks(self.folder, 2)
+        self.assertEqual(workflow.status(self.folder), (6, "Review skipped"))  # no manual checks, no report
+        page = self.client.get(self.url)
+        self.assertContains(page, "Step 5 · Points of version 1")
+        self.assertContains(page, "Please proofread the Discussion.")
+        self.assertNotContains(page, 'class="slide crit"')
+        self.assertContains(page, "6 · Review skipped")
+        self.assertContains(self.client.get(self.url + "proof/"), "Import and compare")
+        with manuscript_docx(Path(self.temp.name), "v2b.docx").open("rb") as handle:
+            self.client.post(self.url + "reimport/", {"manuscript": handle, "confirm": "on"})
+        self.assertTrue(workflow.load_round(self.folder, 2)["proof_only"])  # imported again, it stays for the proof only
+
     def test_the_checks_screen_groups_findings_and_shows_your_part(self):
         self.confirm(self.automatic())
         workflow.run_checks(self.folder, 1)
@@ -297,10 +381,10 @@ class WorkflowTests(SimpleTestCase):
         self.confirm(self.automatic())
         workflow.run_checks(self.folder, 1)
         report.write(self.folder, 1, project.metadata(self.folder), datetime(2026, 12, 3, 10, 0))
-        closed = ("A report of version 1 was already exported, so this version is closed. "
+        closed = ("A report or a proof with comments of version 1 exists, so this version is closed. "
                   "Import the new files as version 2 with Import revised version.")
         self.assertContains(self.client.get(self.url), closed)  # the greyed-out pill says why
-        self.assertContains(self.client.get(self.url + "reimport/"), "A report of version 1 was already exported")
+        self.assertContains(self.client.get(self.url + "reimport/"), "A report or a proof with comments of version 1 exists")
         with manuscript_docx(Path(self.temp.name), "again.docx").open("rb") as m:
             self.client.post(self.url + "reimport/", {"manuscript": m, "confirm": "on"})
         self.assertTrue(workflow.review_file(self.folder, 1).exists())  # nothing changed

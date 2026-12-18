@@ -27,7 +27,8 @@ path = "projects"
 not_a_problem_up_to = 15
 
 [lookups]
-# The only things that go online: web addresses, DOIs, references and ORCID iDs. Never the manuscript.
+# The only things that go online: web addresses, DOIs, references and ORCID iDs (and the DOI on the typesetter's
+# proof, step 7). Never the manuscript.
 online = true              # false: no lookups at all; those checks then say so
 service_seconds = 1        # pause between two requests to the same service (Crossref, ORCID, doi.org)
 site_seconds = 2           # pause between two visits to the same website, when checking links

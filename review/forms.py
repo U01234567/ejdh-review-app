@@ -10,14 +10,33 @@ class ImportForm(forms.Form):
     turnitin = forms.FileField(label="Plagiarism report from Turnitin, if you ran it (.pdf)", required=False)
 
     def clean_turnitin(self):
-        """Only a PDF: the first bytes say so, whatever the file is called."""
-        upload = self.cleaned_data["turnitin"]
-        if upload:
-            start = upload.read(5)
-            upload.seek(0)
-            if start != b"%PDF-":
-                raise forms.ValidationError("This is not a PDF. In Turnitin, download the report as PDF and import that.")
-        return upload
+        return pdf_only(self.cleaned_data["turnitin"], "This is not a PDF. In Turnitin, download the report as PDF and import that.")
+
+
+class RevisedForm(ImportForm):
+    """A revised version, or the final one to hold against the typesetter's proof without a review."""
+
+    proof_only = forms.BooleanField(
+        required=False, label="For the proof only: no review of this version, no report for the author(s)",
+        help_text="Step 5 then shows only the points of the previous version, to mark them resolved or still open; "
+                  "then step 7 holds this version against the typesetter's proof.")
+
+
+class ProofForm(forms.Form):
+    proof = forms.FileField(label="The typesetter's proof (.pdf)")
+
+    def clean_proof(self):
+        return pdf_only(self.cleaned_data["proof"], "This is not a PDF. Ask the typesetter for the proof as a PDF.")
+
+
+def pdf_only(upload, message: str):
+    """Only a PDF: the first bytes say so, whatever the file is called."""
+    if upload:
+        start = upload.read(5)
+        upload.seek(0)
+        if start != b"%PDF-":
+            raise forms.ValidationError(message)
+    return upload
 
 
 class ReimportForm(ImportForm):
@@ -58,7 +77,8 @@ class MetadataForm(forms.Form):
         self.fields["article_type"].choices = [("", "—")] + [(t, t) for t in article_types]
         self.fields["reviewer"].help_text = (
             f"Shown small at the top of the report, next to the date. The report is always signed "
-            f"“{signature}”; if you leave this empty, only that signature is shown.")
+            f"“{signature}”; if you leave this empty, only that signature is shown. Comments on the typesetter's "
+            f"proof are signed with your name, or else “{signature}”.")
 
     def on_report(self) -> list:
         return [self[name] for name in self.ON_REPORT]

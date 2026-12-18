@@ -2,7 +2,9 @@
 comparison with the previous version. (In the code a version is called a round.)
 
 Per version the app writes two files in about/: components-vN.json (what was found and confirmed) and review-vN.json
-(the automated results, the reviewer's dismissals and manual points, and the verdicts on the previous version's points).
+(the automated results, the reviewer's dismissals and manual points, the verdicts on the previous version's points, and
+the comparison with the typesetter's proof). A version imported "for the proof only" has no review: no manual checks
+and no report for the author(s), only the previous version's points and the proof.
 A finding the app marks "not a problem" itself (auto_dismiss) counts as dismissed unless the reviewer restored it: its
 key is then in "kept", which the next version takes over when its checks run.
 """
@@ -15,7 +17,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from review import checks, components, criteria, project
+from review import checks, components, criteria, project, proof
 from review.lookup import Lookup
 from review.manuscript import Manuscript
 from review.settings_files import load_review
@@ -38,7 +40,7 @@ def load_components(folder: Path, number: int) -> dict:
 
 def load_round(folder: Path, number: int) -> dict:
     data = {"automated": {"started": "", "finished": "", "results": {}}, "dismissed": {}, "kept": [], "manual": {},
-            "previous": {}, "seen": {}, "updated": ""}
+            "previous": {}, "seen": {}, "proof": {}, "proof_only": False, "updated": ""}
     data.update(project.read_json(review_file(folder, number)))
     return data
 
@@ -157,6 +159,41 @@ def run_checks(folder: Path, number: int) -> None:
         save_round(folder, number, data, datetime.now())
 
 
+def check_proof(folder: Path, number: int, register: Path, now: datetime) -> None:
+    """Compare the version's proof with its Word file(s), note the proof's DOI in the register of every manuscript, and
+    save the findings; dismissals stay, by finding. A proof that cannot be read becomes a note, never a silent pass."""
+    manuscript, title_page, _ = open_manuscripts(folder, number)
+    found = load_components(folder, number) or find_components(folder, number)
+    try:
+        result = proof.compare(manuscript, title_page, found, project.rounds(folder)[number - 1].proof)
+    except Exception as error:  # noqa: BLE001 - whatever the PDF reader chokes on, the team must see it
+        result = {"findings": [], "dois": [], "failed": True, "notes": [
+            f"The proof could not be compared ({type(error).__name__}: {error}). Is it a PDF with text, not a scan?"]}
+    title, lookups = project.metadata(folder)["title"], load_review().get("lookups", {})
+    if lookups.get("online", True):  # only the DOI goes online, to Crossref
+        lookup = Lookup(folder / "about" / "lookups.json", lookups, lookups.get("mailto", ""))
+        answers = [proof.doi_owner(lookup, doi, title) for doi in result["dois"]]
+        result["notes"] += [note for _, note in answers if note]  # for the team, not the typesetter
+        result["findings"] += [{"text": text, "group": proof.JOURNAL_DETAILS, "page": 1, "boxes": []} for text, _ in answers if text]
+    with LOCK:
+        try:
+            clashes = proof.remember_dois(register, result["dois"], folder.name, title, number, now.isoformat(timespec="minutes"))
+        except (ValueError, TypeError, AttributeError, OSError):  # a register edited or broken by hand stays as it is
+            clashes = []
+            result["notes"].append(f"The DOI register ({register.name}) could not be read, so the proof's DOI was not "
+                                   "compared with other manuscripts.")
+        result["findings"] += [{"text": text, "group": proof.JOURNAL_DETAILS, "page": 1, "boxes": []} for text in clashes]
+        times: dict[str, int] = {}
+        for finding in result["findings"]:  # the whole text, numbers too ("120" for "210" is the slip), and which time
+            times[finding["text"]] = times.get(finding["text"], 0) + 1
+            finding["key"] = "P:" + hashlib.sha1(f"{finding['text']}#{times[finding['text']]}".encode()).hexdigest()[:10]
+        data = load_round(folder, number)
+        data["proof"] = {"dismissed": {}, "kept": [], **data["proof"], "checked": now.isoformat(timespec="minutes"),
+                         "findings": result["findings"], "notes": result["notes"], "failed": result.get("failed", False),
+                         "commented": False}  # no proof with comments of this proof yet
+        save_round(folder, number, data, now)
+
+
 def is_running(folder: Path, number: int) -> bool:
     thread = RUNNING.get(f"{folder.name}:{number}")
     return bool(thread and thread.is_alive())
@@ -227,23 +264,29 @@ def outcome(criterion: dict, data: dict) -> dict:
 
 
 def round_status(folder: Path, number: int) -> int:
-    """The step of a round: 3 components confirmed, 4 checks run, 5 manual checks done, 6 report exported."""
+    """The step of a round: 3 components confirmed, 4 checks run, 5 manual checks done, 6 report exported (or, for
+    the proof only, no review), 7 a proof with the app's comments made."""
     found = load_components(folder, number)
     if not found.get("confirmed"):
         return 2
     data = load_round(folder, number)
     if not data["automated"]["finished"]:
         return 3
-    if not all(outcome(c, data)["manual_done"] for c in active_criteria()):
+    if not data["proof_only"] and not all(outcome(c, data)["manual_done"] for c in active_criteria()):
         return 4
-    return 6 if project.reports(folder, number) else 5
+    if not data["proof_only"] and not project.reports(folder, number):
+        return 5
+    return 7 if project.proofs(folder, number) and data["proof"].get("commented") else 6  # not after a new proof
 
 
 def status(folder: Path) -> tuple[int, str]:
-    """The step the manuscript has reached, 1 to 6, with its label; steps 3 to 6 come from the latest round's files."""
+    """The step the manuscript has reached, 1 to 7, with its label; steps 3 to 7 come from the latest round's files."""
     step, label = project.status(folder)
     if step >= 2 and project.rounds(folder):
-        step = max(step, round_status(folder, len(project.rounds(folder))))
+        number = len(project.rounds(folder))
+        step = max(step, round_status(folder, number))
+        if step == 6 and load_round(folder, number)["proof_only"]:
+            return step, "Review skipped"
     return step, project.STEPS[step - 1]
 
 

@@ -118,7 +118,7 @@ class Manuscript:
                 centred=paragraph.alignment is not None and "CENTER" in str(paragraph.alignment),
                 caps=text.isupper(), has_drawing=element.find(".//" + qn("w:drawing")) is not None,
                 position=position, runs=[(r.text, is_superscript(r)) for r in runs],
-                styled=[(r.text, bool(r.italic), is_bold(r)) for r in runs if r.text]))
+                styled=[(r.text, is_italic(r, paragraph), is_bold(r)) for r in runs if r.text]))
         return found
 
     @cached_property
@@ -358,6 +358,15 @@ class Styles:
 
 def is_bold(run: Run) -> bool:
     return bool(run.bold or (run.style is not None and run.style.font.bold))
+
+
+def is_italic(run: Run, paragraph: Paragraph) -> bool:
+    """Italic directly, or, when the run says nothing, through its character style or the paragraph's style."""
+    for setting in (run.italic, run.style.font.italic if run.style is not None else None,
+                    paragraph.style.font.italic if paragraph.style is not None else None):
+        if setting is not None:
+            return setting
+    return False
 
 
 def is_superscript(run: Run) -> bool:

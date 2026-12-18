@@ -269,3 +269,111 @@ def label_statements_docx(folder: Path, name: str = "labels.docx") -> Path:
     file = folder / name
     document.save(file)
     return file
+
+
+# --- the typesetter's proof (step 7), invented: a short manuscript and a typeset PDF of it with known slips -------
+
+def proof_docx(folder: Path, name: str = "final.docx") -> Path:
+    """The final Word file: title, abstract, keywords, three paragraphs with italics, a link, a superscript and
+    quotation marks, a figure placeholder and one reference."""
+    document = Document()
+    document.add_paragraph("Step counters at the office: a pilot study").runs[0].bold = True
+    heading(document, "Abstract", 2)
+    document.add_paragraph("We tested wearable step counters (WSCs) with office workers for four weeks.")
+    document.add_paragraph("Keywords: walking; offices")
+    heading(document, "Introduction", 1)
+    p = document.add_paragraph("Sitting is common at work, as the ")
+    p.add_run("Office Health Survey").italic = True
+    p.add_run(" shows (Doe, 2020). More is at ")
+    add_link(p, "the survey site", "https://www.example.org/survey")
+    p.add_run(".")
+    document.add_paragraph("This sentence is left out of the proof. The next one stays in.")
+    p = document.add_paragraph("Self-report was used in earlier work, and R")
+    p.add_run("2").font.superscript = True
+    p.add_run(" was high.")
+    document.add_paragraph("They called it “the gap” in practice.")
+    document.add_paragraph("[Figure 1 here]")
+    heading(document, "References", 1)
+    p = document.add_paragraph("Doe, J. (2020). Office health. ")
+    p.add_run("Journal of Work, 1").italic = True
+    p.add_run("(2), 3–4. https://doi.org/10.5555/work.2020.1")
+    file = folder / name
+    document.save(file)
+    return file
+
+
+PROOF_PAGES = [  # proof_docx as a typesetter might set it, with six slips: a space in "WSCs", a sentence left out,
+    [            # "earlier work" run together, the superscript lost, the link lost, and a quotation closed with "
+        (770, [("Step counters at the office", "r")]),
+        (740, [("Journal of Testing 2027 DOI: 10.1234/jt.2027.001", "r")]),
+        (700, [("Step counters at the office: a pilot study", "b")]),
+        (680, [("Abstract", "b")]),
+        (666, [("We tested wearable step counters (WS Cs) with office workers for four weeks.", "r")]),
+        (652, [("Keywords", "b"), (" walking; offices", "r")]),
+        (630, [("Introduction", "b")]),
+        (616, [("Sitting is common at work, as the ", "r"), ("Office Health Survey", "i"), (" shows (Doe,", "r")]),
+        (602, [("2020). More is at the survey site.", "r")]),
+        (588, [("The next one stays in. Self-", "r")]),
+        (574, [("report was used in earlierwork, and R2 was high.", "r")]),
+        (30, [("1", "r")]),
+    ],
+    [
+        (770, [("Step counters at the office", "r")]),
+        (740, [("They called it “the gap\" in practice.", "r")]),
+        (720, [("References", "b")]),
+        (706, [("Doe, J. (2020). Office health. ", "r"), ("Journal of Work, 1", "i"), ("(2), 3–4.", "r")]),
+        (692, [("https://doi.org/10.5555/work.2020.1", "r")]),
+        (30, [("2", "r")]),
+    ],
+]
+PROOF_LINKS = [(2, (72, 690, 250, 700), "https://doi.org/10.5555/work.2020.1")]
+
+
+def escape(text: str) -> str:
+    """Text as a PDF string between brackets: backslashes and brackets escaped."""
+    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def proof_pdf(folder: Path, pages: list = PROOF_PAGES, links: list = PROOF_LINKS, name: str = "proof.pdf",
+              landscape: bool = False) -> Path:
+    """A typeset-like PDF: per page, lines as (height, [(text, "r" regular, "i" italic, "b" bold or "s" superscript)],
+    optionally where the line starts),
+    in Helvetica with Windows encoding (for the curly quotes and the dash); links as (page, rectangle, address).
+    Landscape: a portrait page turned a quarter (/Rotate 90), the text set across it, heights as the reader sees them."""
+    from pdfminer.fontmetrics import FONT_METRICS
+    fonts = {"r": ("F1", "Helvetica"), "i": ("F2", "Helvetica-Oblique"), "b": ("F3", "Helvetica-Bold"), "s": ("F1", "Helvetica")}
+    streams = []
+    for lines in pages:
+        stream = ""
+        for y, segments, *start in lines:
+            x = float(start[0]) if start else 72.0  # a third value: where the line starts (a second column)
+            for text, kind in segments:
+                tag, base = fonts[kind]
+                size, rise = (6, 4) if kind == "s" else (10, 0)
+                place = f"0 1 -1 0 {612 - y} {x:.2f} Tm" if landscape else f"{x:.2f} {y} Td"
+                stream += f"BT /{tag} {size} Tf {rise} Ts {place} ({escape(text)}) Tj ET\n"
+                x += sum(FONT_METRICS[base][1].get(ch, 500) for ch in text) * size / 1000
+        streams.append(stream.encode("cp1252"))
+    count = len(pages)
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               f"<< /Type /Pages /Kids [{' '.join(f'{6 + 2 * i} 0 R' for i in range(count))}] /Count {count} >>".encode()]
+    objects += [f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>".encode()
+                for base in ("Helvetica", "Helvetica-Oblique", "Helvetica-Bold")]
+    first_link = 6 + 2 * count
+    for i, stream in enumerate(streams):
+        annots = " ".join(f"{first_link + k} 0 R" for k, link in enumerate(links) if link[0] == i + 1)
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]{' /Rotate 90' * landscape} /Annots [{annots}] /Resources << /Font << "
+                       f"/F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents {7 + 2 * i} 0 R >>".encode())
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"endstream")
+    objects += [f"<< /Type /Annot /Subtype /Link /Rect [{' '.join(map(str, rect))}] /Border [0 0 0] /A << /S /URI "
+                f"/URI ({escape(address)}) >> >>".encode() for _, rect, address in links]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+    start = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode() + "".join(f"{o:010d} 00000 n \n" for o in offsets).encode()
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode()
+    file = folder / name
+    file.write_bytes(out)
+    return file

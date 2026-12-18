@@ -19,7 +19,8 @@ explained where they are made, in a comment.
 - **One flat package.** `review/` holds a module per concern (projects, manuscript, criteria, views),
   like kb-builder. Turned down: separate top-level packages, more layers than the code needs.
 - **Status is worked out, never saved.** The step a round has reached follows from what is in the
-  project folder, so it can never be wrong.
+  project folder, so it can never be wrong. One flag is saved with it: that the proof with comments was
+  made for the proof now in the folder (step 7).
 - **Nothing in this repository refers to future plans.** Ideas live in the project's context, not in
   the code or the docs.
 
@@ -91,6 +92,11 @@ line here.
   versions), because lxml 5.3 has no ready-made installer for Python 3.14, so pip tried to compile it on
   Windows and failed. Every pinned package must have installers for Python 3.12 to 3.14 on all three systems.
 - **1.0.0, December 2026:** pdfminer.six and the packages it pulls in, for the plagiarism check.
+- **pypdf (1.6.0):** writes the app's comments into a copy of the typesetter's proof, as highlights a PDF
+  reader shows and the typesetter can answer. Pure Python and nothing else to install. pdfminer.six still
+  reads the proof, because it says where each character sits and in which font. Turned down: writing the
+  PDF update by hand (a standard format to hand-roll) and PyMuPDF (a large compiled package with a
+  copyleft licence).
 
 ## Start files
 
@@ -177,6 +183,40 @@ line here.
   are not done with. It is only for finding your way: the status and the report still go by the answers
   alone. A review from before 1.5.0 has no such record: its automated checks get their ✓ once you go past
   them. Turned down: a Done button per check (one more click, every time).
+- **Step 7 holds the typesetter's proof against the Word file(s)** (1.6.0), for the editors and the
+  typesetter, never the authors. Both files become characters with their italic, bold and superscript;
+  the words are lined up first, each file split at its own spaces and line ends, then every stretch that
+  differs is compared without spaces, so a line break, a hyphen the typesetter added at a line end, or a
+  ligature is never a finding, while a space inside a word is. Quote marks, dashes and capitals count as
+  the same for lining up (house style), but every quotation must open and close with the same kind, a
+  minus sign must stay one, and capitals that differ in the text are reported. Headings and the title
+  page are the journal's design, so their styles are not compared. A finding says what to do ("Insert",
+  "Close up", "Set in italic") in the characters of the Word file, so the typesetter can copy them; its
+  key is its whole text, numbers included, plus which time that text occurs, as a "120" printed for "210"
+  is exactly the slip to catch. Expected on the title page: ORCID iDs and affiliation numbers set another
+  way, and the corresponding author's block when its e-mail address is elsewhere on the proof; a name
+  spelled differently is still a finding. The proof itself is checked too, as the typesetter copies what
+  Word has: a link that ends in a bracket or full stop, an empty page, a line ending in the hyphen of
+  "pre- and", running heads without a word of the title page, and the proof's DOI (a year more than one
+  from the journal's details, or one Crossref already knows as another article's; the DOI is the only thing
+  step 7 looks up online, through review.lookup). Every rule that marks a difference "not a problem" is as
+  narrow as a real slip allows: a heading the proof leaves out, swapped affiliation numbers, punctuation
+  after a label and a word set in italic inside a caption stay points, and a test says so. The proof is
+  read as a reader takes it: two columns column by column, a table row by row with a wrapped cell's lines
+  together (pdfminer's own order can take the top of one column, or a table's columns, first), and a
+  comment is placed back in the page's own space, so it stands on its text on a landscape page too. "Proof checked" is a flag set when the proof
+  with comments is made and cleared when a corrected proof comes in, not file times (which a synced or
+  FAT-formatted disk rounds). Turned down for now: placing footnotes on their page.
+  Expected differences (the journal's details on the first page, template labels, moved captions) are
+  marked "not a problem" by the app, visibly and restorably, never hidden. The DOIs on the first page go
+  in `projects/dois.json` with the project, so a DOI on two manuscripts' proofs is found. The result is
+  the proof with comments at their places. Turned down: a report in Word (the typesetter works in the
+  PDF), a fixed DOI pattern (not known yet), and a separate section beside the steps (a seventh step
+  keeps one order: review, report, proof).
+- **A version can be for the proof only** (1.6.0): the final Word file after the review, to hold
+  against the proof. Its checks still run, so step 5 can show what became of the previous version's
+  points, but there are no manual checks and no report ("Review skipped"); step 7 follows. After step 6
+  a new version or step 7 are both open, in any order.
 - **The report contains only what the authors need to know:** per area the points to address and the
   reminders, one line for all other areas, and language as general remarks. A dismissed finding is not
   in the report at all: it was not a problem, so the authors have nothing to do with it. Version 2 opens

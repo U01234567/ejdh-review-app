@@ -1,7 +1,7 @@
 {% extends "review/screen.html" %}
 {% block page %}Report{% endblock %}
 {% load readable %}
-{% block head %}<h2>Step 6 · Report for the author(s)</h2><span class="help">A Word file with only what the author(s) need to know, saved in the manuscript's folder. Every version gets one.</span>{% endblock %}
+{% block head %}<h2>Step 6 · Report for the author(s)</h2><span class="help">A Word file with only what the author(s) need to know, saved in the manuscript's folder. Every reviewed version gets one.</span>{% endblock %}
 {% block workspace %}
 {% if just_made %}<div class="notice"><b>Report saved:</b> reports/{{ just_made }}</div>{% endif %}
 {% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> Run the checks again before generating a report.</div>{% endif %}

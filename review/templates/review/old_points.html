@@ -1,0 +1,16 @@
+{% if old_points or resolved %}
+<div class="card">
+  <h3 style="margin:0 0 6px">Points from the check of version {{ number|add:"-1" }}</h3>
+  {% if resolved %}<p class="help">{{ resolved|length }} automated findings from the previous version are no longer found: {{ resolved|join:" · "|truncatechars:300 }}</p>{% endif %}
+  {% if old_points %}
+  <p class="help">Mark each point you wrote for the previous version:</p>
+  <ul class="old-points" style="list-style:none;padding:0;margin:0">
+  {% for p in old_points %}
+    <li><span class="text">{{ p.text }} <span class="tag">{{ p.criterion }}</span></span>
+      <label class="inline"><input type="radio" name="prev-{{ p.key }}" value="resolved" data-prev="{{ p.key }}" {% if p.verdict == "resolved" %}checked{% endif %}> Resolved</label>
+      <label class="inline"><input type="radio" name="prev-{{ p.key }}" value="open" data-prev="{{ p.key }}" {% if p.verdict == "open" %}checked{% endif %}> Still open</label></li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}

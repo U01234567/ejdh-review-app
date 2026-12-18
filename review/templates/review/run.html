@@ -5,7 +5,7 @@
 {% block workspace %}
 {% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> The results below belong to the old components; run the checks again. Your dismissals and the points you wrote are kept.</div>{% endif %}
 {% if not confirmed %}<div class="notice"><b>First confirm the components</b> (step 3); the checks read the parts you confirm there.</div>{% endif %}
-{% if automated.finished and not outdated %}{% include "review/howto.html" with part=2 %}{% else %}{% include "review/howto.html" with part=1 %}{% endif %}
+{% if proof_only %}{% elif automated.finished and not outdated %}{% include "review/howto.html" with part=2 %}{% else %}{% include "review/howto.html" with part=1 %}{% endif %}
 <div class="card" style="margin:0 0 12px">
   <div class="progress robot"><i id="progress-bar" style="width:{% if automated.finished %}100{% else %}0{% endif %}%"></i></div>
   <p class="help" id="progress-text" style="margin:0">{% if running %}Starting…{% elif automated.finished %}All checks done.{% if not outdated %} Next: go through the checks, one by one.{% endif %}{% else %}Not run yet. The checks run in this order: first everything that reads the file, then the online lookups.{% endif %}</p>
@@ -25,7 +25,7 @@
 <div class="ws-foot">
   <span class="saved{% if automated.finished and not outdated %} done{% endif %}" id="run-state"><i></i>{% if running %}Running{% elif automated.finished %}Results saved{% else %}Nothing run yet{% endif %}</span>
   {% if confirmed and not running %}<form method="post" action="/p/{{ id }}/run/start/" style="margin:0">{% csrf_token %}<button type="submit" class="{% if outdated or not automated.finished %}now{% else %}quiet{% endif %}">{% if automated.finished %}Run again{% else %}Run the checks{% endif %}</button></form>{% endif %}
-  {% if automated.finished and not outdated %}<a class="button now" href="/p/{{ id }}/">Go through the checks ›</a>{% endif %}
+  {% if automated.finished and not outdated %}<a class="button now" href="/p/{{ id }}/">{% if proof_only %}To the points of version {{ number|add:"-1" }} ›{% else %}Go through the checks ›{% endif %}</a>{% endif %}
 </div>
 {% endblock %}
 {% block script %}

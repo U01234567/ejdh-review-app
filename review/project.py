@@ -1,12 +1,13 @@
 """Project folders: one per manuscript, with a review round per version received. No Django here.
 
 projects/project-20261023-k7q2/
-    materials/   manuscript-v1.docx, title-page-v1.docx, supplementary-v1.docx and turnitin-v1.pdf (when there are
-                 any), manuscript-v2.docx, ...
+    materials/   manuscript-v1.docx, title-page-v1.docx, supplementary-v1.docx, turnitin-v1.pdf and proof-v1.pdf (the
+                 typesetter's proof, step 7) when there are any, manuscript-v2.docx, ...
     about/       metadata.json, names.json (the names the files came with), fingerprints.json, backups/
-    reports/     the exported reports
+    reports/     the exported reports, and the proofs with the app's comments (step 7)
 
-The status of a round is worked out from what is in the folder, never saved (docs/decisions.md).
+The status of a round is worked out from what is in the folder, never saved (docs/decisions.md), apart from
+whether the proof with comments was made for the proof now in the folder (step 7).
 """
 
 import hashlib
@@ -18,13 +19,15 @@ from datetime import date, datetime
 from pathlib import Path
 
 STEPS = ("Imported", "Metadata added", "Components linked", "Automated checks run", "Manual checks done",
-         "Report exported")
+         "Report exported", "Proof checked")
 ID_PATTERN = re.compile(r"^project-\d{8}-[a-z0-9]{4}$")
 ROUND_PATTERN = re.compile(r"^manuscript-v(\d+)\.docx$")
 METADATA_FIELDS = ("title", "authors", "submission_number", "article_type", "reviewer")
 REPORT_NAME = re.compile(r"^(?:report-v(?P<old>\d+)-(?P<old_time>\d{8}-\d{4})"  # before 1.1.0
                          r"|.+ - version (?P<number>\d+) - (?P<time>\d{4}-\d{2}-\d{2} \d{2}\.\d{2}))\.docx$")
-ROLES = (("manuscript", ".docx"), ("title-page", ".docx"), ("supplementary", ".docx"), ("turnitin", ".pdf"))
+PROOF_NAME = re.compile(r"^.+ - version (?P<number>\d+) - (?P<time>\d{4}-\d{2}-\d{2} \d{2}\.\d{2}) - proof\.pdf$")
+ROLES = (("manuscript", ".docx"), ("title-page", ".docx"), ("supplementary", ".docx"), ("turnitin", ".pdf"),
+         ("proof", ".pdf"))  # the proof is imported in step 7, never with the Word files
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,7 @@ class Round:
     title_page: Path | None
     supplementary: Path | None
     turnitin: Path | None = None  # the plagiarism report from Turnitin (PDF), when it was imported
+    proof: Path | None = None     # the typesetter's proof (PDF), when it was imported (step 7)
 
 
 def create(projects: Path, today: date, token: str) -> Path:
@@ -82,16 +86,28 @@ def add_round(project: Path, manuscript: Path, title_page: Path | None = None, s
         prints.pop(f"materials/{name}", None)
     write_json(project / "about" / "fingerprints.json", prints)
     for source, (role, kind) in zip((manuscript, title_page, supplementary, turnitin), ROLES):
-        if source is None:
-            continue
-        name = f"{role}-v{number}{kind}"
-        target = project / "materials" / name
-        shutil.copyfile(source, target)
-        shutil.copyfile(source, project / "about" / "backups" / name)
-        record_fingerprint(project, target)
-        names[name] = source.name
+        if source is not None:
+            copy_in(project, source, f"{role}-v{number}{kind}", names)
     write_json(project / "about" / "names.json", names)
     return rounds(project)[number - 1]
+
+
+def add_proof(project: Path, number: int, source: Path) -> Path:
+    """Copy the typesetter's proof in for a version, replacing an earlier proof of that version."""
+    names = read_json(project / "about" / "names.json")
+    target = copy_in(project, source, f"proof-v{number}.pdf", names)
+    write_json(project / "about" / "names.json", names)
+    return target
+
+
+def copy_in(project: Path, source: Path, name: str, names: dict) -> Path:
+    """A file into materials/, with a backup, a fingerprint and the name it came with (noted in names)."""
+    target = project / "materials" / name
+    shutil.copyfile(source, target)
+    shutil.copyfile(source, project / "about" / "backups" / name)
+    record_fingerprint(project, target)
+    names[name] = source.name
+    return target
 
 
 def locked_files(round_: Round) -> list[str]:
@@ -120,6 +136,13 @@ def reports(project: Path, number: int | None = None) -> list[Path]:
     """
     found = [(re.sub(r"\D", "", m["time"] or m["old_time"]), p) for p in (project / "reports").glob("*.docx")
              if (m := REPORT_NAME.match(p.name)) and (number is None or int(m["number"] or m["old"]) == number)]
+    return [p for _, p in sorted(found)]
+
+
+def proofs(project: Path, number: int | None = None) -> list[Path]:
+    """The proofs with the app's comments in reports/, oldest first; with a number, only those of that version."""
+    found = [(m["time"], p) for p in (project / "reports").glob("*.pdf")
+             if (m := PROOF_NAME.match(p.name)) and (number is None or int(m["number"]) == number)]
     return [p for _, p in sorted(found)]
 
 

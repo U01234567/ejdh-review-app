@@ -29,7 +29,7 @@ the file and choose Open, or allow it under System Settings → Privacy & Securi
 
 ## How it works
 
-One review takes about 15 minutes, 30 at most. It has six steps, and the app shows which one you are at:
+One review takes about 15 minutes, 30 at most. It has seven steps, and the app shows which one you are at:
 
 1. **Import** the manuscript (.docx), optionally with a separate title page, the supplementary
    materials (of those, only the labels are read, to see that they match the manuscript) and Turnitin's
@@ -46,11 +46,15 @@ One review takes about 15 minutes, 30 at most. It has six steps, and the app sho
 5. **Manual checks**: in the workspace, area by area, you dismiss what is not a problem, read what only
    a person can judge, and write points for the authors. Everything is saved as you type.
 6. **Report**: a Word file for the authors, with only what they need to know, saved in the manuscript's
-   folder as `EJDH - Doe et al. - version 1 - <date and time>.docx`. Every version gets a report, also
-   one that finds nothing.
+   folder as `EJDH - Doe et al. - version 1 - <date and time>.docx`. Every reviewed version gets a report,
+   also one that finds nothing; a version for the proof only gets none.
+7. **Proof**: the typesetter's PDF against the Word file(s): missing or changed text, spaces, italic,
+   bold and superscript, links, pictures and quote marks. The result is a copy of the proof with every
+   point as a comment at its place, for the typesetter (never for the authors).
 
 Every revised version the authors send is checked again as a new **version** of the same manuscript:
-the points of the previous check are marked resolved or still open, and the report says so.
+the points of the previous check are marked resolved or still open, and the report says so. A final
+version only to hold against the proof can skip the review ("for the proof only").
 
 Each manuscript has its own folder in `projects/`: `materials/` (the files as received), `about/`
 (details, what was found, your input, backups) and `reports/`. The app keeps a backup of every imported

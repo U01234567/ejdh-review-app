@@ -17,25 +17,10 @@
   {% elif not confirmed %}<p>The checks only work when the app knows where the abstract, the main text, the references and the other parts start. The app finds them itself; you verify and correct where needed. Takes a minute.</p><a class="button now" href="/p/{{ id }}/components/">Verify and link components</a>
   {% else %}<p>Takes a minute or two; links, references and ORCID iDs are looked up online, one at a time. The manuscript itself stays on this computer.</p><a class="button now" href="/p/{{ id }}/run/">Run the checks</a>{% endif %}
 </div>
-{% if step >= 3 and confirmed %}<div style="margin-top:12px">{% include "review/howto.html" with part=1 %}</div>{% endif %}
+{% if step >= 3 and confirmed and not proof_only %}<div style="margin-top:12px">{% include "review/howto.html" with part=1 %}</div>{% endif %}
 {% else %}
 {% if outdated %}<div class="notice warn"><b>The components changed since the checks ran.</b> These results belong to the old components: <a href="/p/{{ id }}/run/">run the checks again</a>. Your dismissals and points are kept.</div>{% endif %}
-{% if old_points or resolved %}
-<div class="card">
-  <h3 style="margin:0 0 6px">Points from the check of version {{ number|add:"-1" }}</h3>
-  {% if resolved %}<p class="help">{{ resolved|length }} automated findings from the previous version are no longer found: {{ resolved|join:" · "|truncatechars:300 }}</p>{% endif %}
-  {% if old_points %}
-  <p class="help">Mark each point you wrote for the previous version:</p>
-  <ul class="old-points" style="list-style:none;padding:0;margin:0">
-  {% for p in old_points %}
-    <li><span class="text">{{ p.text }} <span class="tag">{{ p.criterion }}</span></span>
-      <label class="inline"><input type="radio" name="prev-{{ p.key }}" value="resolved" data-prev="{{ p.key }}" {% if p.verdict == "resolved" %}checked{% endif %}> Resolved</label>
-      <label class="inline"><input type="radio" name="prev-{{ p.key }}" value="open" data-prev="{{ p.key }}" {% if p.verdict == "open" %}checked{% endif %}> Still open</label></li>
-  {% endfor %}
-  </ul>
-  {% endif %}
-</div>
-{% endif %}
+{% include "review/old_points.html" %}
 {% for e in slides %}
 <section class="slide crit" id="{{ e.criterion.id }}" data-criterion="{{ e.criterion.id }}" data-area="{{ e.area }}" data-number="{{ e.number }}">
   <div class="card" style="margin:0">
@@ -183,7 +168,7 @@
     }, now ? 300 : 2000);
   }
   function refresh(a) {
-    document.getElementById("progress-summary").textContent = a.step + "/6 · " + a.label;
+    document.getElementById("progress-summary").textContent = a.step + "/7 · " + a.label;
     document.querySelectorAll("#steps li:not(.phase)").forEach(function (li, i) { li.classList.toggle("done", i + 1 <= a.step); });
     document.querySelectorAll("#checks-tree > li").forEach(function (li, i) {
       var area = a.areas[i]; if (!area) return;

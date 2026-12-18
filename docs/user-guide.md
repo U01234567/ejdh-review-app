@@ -16,14 +16,14 @@ updated. The logo and **Overview** always bring you back here. **About** has the
 (with, per check, a fold-out that explains how the app checks it, step by step) and information about the
 app.
 
-## The six steps of a review
+## The seven steps of a review
 
-The status of every manuscript is one of six steps, in three phases (Preparation, Review, Export), shown
-in the **Progress** panel on the left of its page and in the overview. A blue dot is a step that is
-done, a half dot one that was started; the gold dot is the step the workspace shows now, and its gold
-button is the action. The **Files** panel opens the manuscript's folder or any file in Word; the app
-keeps working while you look, and the screen stays exactly where it was. The left panel stays in view
-on every screen of a manuscript, so the card at the top always shows the current title and authors.
+The status of every manuscript is one of seven steps, in four phases (Preparation, Review, Export,
+Typesetting), shown in the **Progress** panel on the left of its page and in the overview. A blue dot is
+a step that is done, a half dot one that was started; the gold dot is the step the workspace shows now,
+and its gold button is the action. The **Files** panel opens the manuscript's folder or any file in Word;
+the app keeps working while you look, and the screen stays exactly where it was. The left panel stays in
+view on every screen of a manuscript, so the card at the top always shows the current title and authors.
 
 ### 1. Import
 
@@ -191,7 +191,62 @@ from the second version on, "Final check of your revised version", with a table 
 marked resolved or still open. Attach it to the e-mail to the author(s).
 
 A check that finds nothing required still gets a report, which says the manuscript is ready for
-typesetting. The manuscript is then "6/6 · Report exported".
+typesetting. The manuscript is then "6/7 · Report exported".
+
+### 7. The typesetter's proof
+
+When the typesetter sends the proof (a PDF), choose **Check the proof** in the progress panel, from step 6
+on. Pick the PDF and **Import and compare**: the app holds it against the Word file(s) of the version
+(the manuscript, the separate title page, the footnotes) and lists, per part of the manuscript, what to
+correct, in the words of the Word file:
+
+- **Insert**, **Delete** or **Replace** text, and text that **moved**;
+- **Close up** a space inside a word ("WS Cs" for "WSCs"), **Insert a space** where words run together,
+  a word **broken over two lines without a hyphen**, and **Keep "pre- and" on one line** where a line
+  ends in the hyphen of "pre- and post-", so that it reads as one broken word (a break after a hyphen or
+  a slash, in a web address, or with the typesetter's own hyphen is fine);
+- **Set in italic**, in bold or as superscript as in Word (or not), **capitals and small letters** as in
+  Word, and **a minus sign** (−) printed as a hyphen, in the text;
+- a link in Word that is **not a link in the proof**, a **link target** that ends in a bracket, full stop
+  or comma or holds a space (also when Word has it: then ask the author), fewer **pictures** than in Word,
+  a **blank page**, **running heads** without a word of the title page (copied from another article), and
+  **quotations** that do not open and close with the same kind of mark (“…”, ‘…’ or "…");
+- the proof's **DOI**: when it holds a year more than one year from the one in the journal's details on
+  the first page, when Crossref already knows it as another article's (the only thing step 7 looks up
+  online), and when the proof of another manuscript has the same DOI (the app keeps every proof's DOI in
+  `projects/dois.json`).
+
+Headings and the title page are the journal's design: they are compared in small letters, so Title Case
+or capitals are the journal's choice, and their italic and bold are not compared; a wrong or missing word
+there is still found. Running heads (also on every other page), page numbers and line numbers are left
+out; two columns (narrow ones too) are read column by column, and a table row by row (a cell that wraps
+onto a second line is kept together; a row whose every cell wraps may show its lines as moved). Quote
+marks and dashes count as the same in both files: the journal's style may change them.
+
+Some differences are the journal's doing; the app marks them "not a problem", with the reason, and you
+can restore any of them: what the journal adds (its details on the first page, outside the text; dates,
+the licence and "(continued)" on the first or last page), the headings and notes of the manuscript
+template ("Title", "Authors and Affiliations", "[Figure 1 here]", "Word count"), ORCID iDs on the title
+page and affiliation marks when the proof sets no raised marks above the text of its first page (a mark
+that differs, or one dropped while others stay, is a point), the corresponding author's block when its
+e-mail address is elsewhere on the proof (only that whole block, and not when it shares a paragraph with
+an affiliation), a section number on a heading's line, a footnote number or sign (*, †), a table or
+caption that moved, punctuation in a heading or in the label of a label line or caption ("Keywords:",
+"Figure 1."), and the style of a label, of a caption's whole title or of a caption the proof sets in one
+style (a word inside a caption that lost its italic, such as a species name, stays a point). Click **Not
+a problem** for what is fine; it is saved at once, and stays when you import a corrected proof (which
+replaces the earlier one). A PDF without text (a scan) cannot be compared: the page says so, and no proof
+with comments can be made of it. Footnotes are compared, but one printed at the foot of an early page may
+show as text that moved; equations are compared as text only.
+
+**Generate the proof with comments** writes a copy of the proof to `reports/` (`EJDH - Doe et al. -
+version 1 - <date and time> - proof.pdf`) with every point that is still a problem as a numbered,
+highlighted comment at its place, signed with your name or else the team's signature, and a note in the
+corner of the first page with the total and the points that have no place (the pictures, a DOI on another
+manuscript's proof or on Crossref, the running heads, a link whose text is not in the proof). Send it to
+the typesetter. The manuscript is then "7/7 · Proof checked" (until a corrected proof is imported), and
+the version is closed, as after a report. After step 6 or 7 you can still import a revised version; a
+proof of an earlier version stays under **Files**.
 
 ## When the authors send a new version
 
@@ -203,6 +258,12 @@ the manual points of the previous check **Resolved** or **Still open**. The repo
 previous check: x resolved, y still open" (the automated findings that were found again count as still
 open; the table shows the first fifteen) and lists only what is left or new.
 
+Is the new version the final one, only to hold against the typesetter's proof? Tick **For the proof
+only** when you import it. Confirm the components and run the checks as usual; step 5 then shows only
+the points of the previous version (mark each one resolved or still open), there is no report for the
+author(s) ("6/7 · Review skipped"), and step 7 holds this version against the proof. Marking the
+points is optional. Imported again, the version stays one for the proof only.
+
 ## Importing a version again
 
 Forgot the Turnitin report, or imported the wrong file? **Import this version again**, next to Import
@@ -212,7 +273,8 @@ The details of the manuscript, earlier versions and the looked-up references sta
 so first, and it only goes ahead once you tick that you understand. Close the version's files in Word
 first: if one is still open, the app names it and changes nothing.
 
-Once a report of the version was exported, the version is closed: the button is grey and says why.
+Once a report or a proof with comments of the version exists, the version is closed: the button is grey
+and says why.
 Import the new files as the next version with **Import revised version**.
 
 ## Files changed outside the app
@@ -223,8 +285,8 @@ you choose to restore.
 
 ## Where everything is
 
-`projects/` in the app folder, one folder per manuscript: `materials/` (the files as received, and the
-Turnitin reports),
+`projects/` in the app folder, one folder per manuscript: `materials/` (the files as received, the
+Turnitin reports and the typesetter's proofs),
 `about/` (the details, what was found, your input per version, the online answers, and backups) and
 `reports/`. Keep this folder out of OneDrive or similar services, because manuscripts are confidential.
 Apart from the files themselves and the reports, everything the app keeps is a readable text file

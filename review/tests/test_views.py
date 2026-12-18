@@ -105,7 +105,7 @@ class ViewTests(SimpleTestCase):
         self.assertEqual(response.status_code, 302)
         page = self.client.get(f"/p/{folder.name}/")
         self.assertContains(page, "A study")
-        self.assertContains(page, "2/6 · Metadata added")
+        self.assertContains(page, "2/7 · Metadata added")
         self.assertContains(page, "Research report")
 
     def test_a_section_name_is_not_offered_as_the_authors(self):
